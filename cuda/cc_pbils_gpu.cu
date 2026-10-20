@@ -60,14 +60,20 @@ struct Plan {
   bool K2() const { return descent == Descent::kK2Registers || descent == Descent::kK2Wide; }
 };
 
-// Блоков постоянной сетки: не больше, чем помещается на карту, и столько, чтобы состояние работающих особей
-// (state_bytes на каждую) занимало долю l2_share кэша L2.
-int ResidentBlocks(const void* kernel, size_t state_bytes, int population, double l2_share, const Device& device) {
+// Блоков постоянной сетки: не больше, чем помещается на карту. При большом L2 на SM — столько, чтобы состояние
+// работающих особей (state_bytes на каждую) занимало долю l2_share кэша, при малом — все. --wide-blocks задаёт явно.
+int ResidentBlocks(const void* kernel, size_t state_bytes, const PbilsParams& params, double l2_share,
+                   const Device& device) {
   int per_sm = 0;
   CC_CUDA_CHECK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&per_sm, kernel, kWideThreads, 0));
-  const long long fit = (long long)(l2_share * device.l2_bytes / (double)std::max<size_t>(state_bytes, 1));
-  const long long blocks = std::min<long long>(std::max(1, device.sms * per_sm), std::max(1LL, fit));
-  return (int)std::min<long long>(blocks, population);
+  const long long all = std::max(1, device.sms * per_sm);
+  long long wanted = all;
+  if (params.wide_blocks > 0) {
+    wanted = params.wide_blocks;
+  } else if ((long long)device.l2_bytes >= (long long)tuning::kL2PerSmForL2Grid * device.sms) {
+    wanted = std::max(1LL, (long long)(l2_share * device.l2_bytes / (double)std::max<size_t>(state_bytes, 1)));
+  }
+  return (int)std::min({all, wanted, (long long)params.population});
 }
 
 // Статическая разделяемая память общих ядер спуска сверх состояния особи: размеры кластеров, минимумы варпов, пачка.
@@ -101,12 +107,12 @@ Plan PlanDescent(int n, int k, const PbilsParams& params, const Device& device) 
     plan.vertices_per_thread = tuning::K2VerticesPerThreadFor(n, plan.threads);
   } else if (special && k == 2) {
     plan.descent = Descent::kK2Wide;
-    plan.blocks = ResidentBlocks((const void*)KernelLocalSearch2Wide<kWideThreads>, n * sizeof(int), params.population,
+    plan.blocks = ResidentBlocks((const void*)KernelLocalSearch2Wide<kWideThreads>, n * sizeof(int), params,
                                  tuning::kL2ShareK2, device);
   } else if (special && k == 3 && kWide) {
     plan.descent = Descent::kK3Wide;
     plan.blocks = ResidentBlocks((const void*)KernelLocalSearch3Wide<kWideThreads>, n * sizeof(unsigned long long),
-                                 params.population, tuning::kL2ShareK3, device);
+                                 params, tuning::kL2ShareK3, device);
   } else if (choice != PbilsParams::kLocalSearchGlobal && fits_shared) {
     plan.descent = Descent::kShared;
     plan.shared_bytes = shared_bytes;

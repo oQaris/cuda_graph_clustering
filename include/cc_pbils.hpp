@@ -52,6 +52,7 @@ struct PbilsParams {
   double time_limit_sec = 0.0;  // 0 отключает лимит
   bool verbose = false;
   int ls_kernel = kLocalSearchAuto;  // только GPU
+  int wide_blocks = 0;  // только GPU: блоков постоянной сетки у ядер k = 2 и k = 3 широкого пути, 0 — выбрать самому
 };
 
 struct PbilsResult {

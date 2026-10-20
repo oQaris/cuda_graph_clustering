@@ -191,6 +191,9 @@ inline std::vector<Section> Flags(Options& o) {
                    {"shared", PbilsParams::kLocalSearchShared},
                    {"global", PbilsParams::kLocalSearchGlobal},
                    {"wide", PbilsParams::kLocalSearchWide}}),
+           Option("--wide-blocks", "B",
+                  "только GPU: блоков постоянной сетки у ядер k = 2 и k = 3 широкого пути, 0 - выбрать самому",
+                  p.wide_blocks),
        }},
       {"эксперимент",
        {
