@@ -340,6 +340,53 @@ gww_panels([c for c in gww_configs if c[0] == "random"], "gww_random.png",
 gww_panels([c for c in gww_configs if c[0] != "random"], "gww_real.png",
            "GWW на реальных графах: медианное отставание рекорда от лучшего известного, 4 прогона")
 
+# --------------------------------------------------------------------------- длинные прогоны
+# Рекорд к моменту t — медиана по сидам отставания от лучшего решения, найденного на этом графе любым длинным прогоном.
+# Цвета — те же сущности: оригинал оранжевый, оригинал + GWW бирюзовый.
+LONG_VARIANTS = [("original", "PBILS оригинала", ORANGE, "--"), ("journal", "оригинал + GWW 0,1", AQUA, "-")]
+long_runs = defaultdict(list)
+for r in csv.DictReader(open(f"{DATA}/long_curves.csv")):
+    long_runs[(r["instance"], r["variant"], r["seed"])].append((float(r["t"]), int(r["record"])))
+long_instances = list(dict.fromkeys(key[0] for key in long_runs))
+long_best = {i: min(rec for key, run in long_runs.items() if key[0] == i for _, rec in run) for i in long_instances}
+LONG_FLOOR = 1e-4  # отставание 0 на лог. шкале не рисуется, медиана прижимается к этому полу
+
+
+def long_record(run, t):
+    # Рекорд к моменту t: последний из улучшений не позже t; до первой итерации — None.
+    recs = [rec for tt, rec in run if tt <= t]
+    return recs[-1] if recs else None
+
+
+fig, axes = plt.subplots(2, 3, figsize=(15.3, 7.8), dpi=150)
+fig.suptitle("Длинные прогоны: медианное отставание рекорда от лучшего найденного, 3 сида", x=0.01, ha="left",
+             fontsize=12, color=INK)
+for ax, inst in zip(axes.flat, long_instances):
+    end = max(run[-1][0] for key, run in long_runs.items() if key[0] == inst)
+    times = [t for t in (0.2 * 1.25**i for i in range(60)) if t <= end]
+    for variant, label, color, ls in LONG_VARIANTS:
+        runs = [run for key, run in long_runs.items() if key[0] == inst and key[1] == variant]
+        xs, ys = [], []
+        for t in times:
+            recs = [long_record(run, t) for run in runs]
+            if None in recs:
+                continue
+            xs.append(t)
+            ys.append(max(LONG_FLOOR, median((r - long_best[inst]) / long_best[inst] * 100 for r in recs)))
+        ax.plot(xs, ys, ls, color=color, lw=2, label=label)
+    style(ax, "время, с (лог. шкала)", "отставание, % (лог. шкала)", inst, logy=True)
+    ax.yaxis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5)))
+    ax.yaxis.set_minor_locator(NullLocator())
+    ax.set_xscale("log")
+    ax.set_xticks([0.3, 1, 3, 10, 30, 60])
+    ax.xaxis.set_major_formatter(COMMA)
+    ax.xaxis.set_minor_locator(NullLocator())
+handles, labels = axes.flat[0].get_legend_handles_labels()
+fig.legend(handles, labels, frameon=False, loc="lower center", ncol=len(labels))
+fig.tight_layout(rect=(0, 0.05, 1, 1))
+fig.savefig(f"{IMG}/long_runs.png")
+plt.close(fig)
+
 # --------------------------------------------------------------------------- таблицы для md
 if "--tables" in sys.argv:
     def s(x):

@@ -1,0 +1,25 @@
+instance,graph,seed,variant,f,iters,seconds
+gnp3000 k3,gnp3000_7,2,base,1923976,342,2.0
+gnp3000 k3,gnp3000_7,3,base,1923920,341,2.004
+gnp3000 k3,gnp3000_7,4,base,1924114,342,2.002
+gnp3000 k3,gnp3000_7,5,base,1923880,344,2.002
+gnp3000 k3,gnp3000_7,2,variant,1924082,422,2.0
+gnp3000 k3,gnp3000_7,3,variant,1923918,422,2.001
+gnp3000 k3,gnp3000_7,4,variant,1923786,424,2.004
+gnp3000 k3,gnp3000_7,5,variant,1923772,424,2.003
+gnp3000 k6,gnp3000_7,2,base,1667262,357,3.006
+gnp3000 k6,gnp3000_7,3,base,1667512,354,3.005
+gnp3000 k6,gnp3000_7,4,base,1667534,354,3.002
+gnp3000 k6,gnp3000_7,5,base,1667458,355,3.005
+gnp3000 k6,gnp3000_7,2,variant,1667407,610,3.003
+gnp3000 k6,gnp3000_7,3,variant,1667148,618,3.001
+gnp3000 k6,gnp3000_7,4,variant,1667376,614,3.001
+gnp3000 k6,gnp3000_7,5,variant,1667539,609,3.005
+amazon_photo k8,amazon_photo,2,base,3567002,75,5.041
+amazon_photo k8,amazon_photo,3,base,3567109,74,5.019
+amazon_photo k8,amazon_photo,4,base,3567643,74,5.003
+amazon_photo k8,amazon_photo,5,base,3567139,74,5.032
+amazon_photo k8,amazon_photo,2,variant,3568613,230,5.022
+amazon_photo k8,amazon_photo,3,variant,3567700,230,5.006
+amazon_photo k8,amazon_photo,4,variant,3566398,232,5.014
+amazon_photo k8,amazon_photo,5,variant,3568486,231,5.021
