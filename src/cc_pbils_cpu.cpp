@@ -1,4 +1,5 @@
 #include <algorithm>
+#include <array>
 #include <stdexcept>
 #include <vector>
 
@@ -123,7 +124,7 @@ int State::BestMove(int& out_v, int& out_to, const VertexRanks* ranks) const {
 void State::ApplyMove(const Graph& graph, int v, int to) {
   const int from = labels[v];
   if (from == to) return;
-  const int delta = MoveDelta(sizes[from], sizes[to], g[(size_t)from * n + v], g[(size_t)to * n + v]);
+  const int delta = Delta(v, to);
 
   int* g_from = g.data() + (size_t)from * n;
   int* g_to = g.data() + (size_t)to * n;
@@ -141,13 +142,59 @@ void State::ApplyMove(const Graph& graph, int v, int to) {
   f += delta;
 }
 
-long long LocalSearch(const Graph& graph, State& state, long long* accepted_moves, const DescentRules& rules) {
-  int v = -1;
-  int to = -1;
-  while (state.BestMove(v, to, rules.ranks) < 0) {
-    state.ApplyMove(graph, v, to);
-    if (accepted_moves) ++*accepted_moves;
+namespace {
+
+// Раунд спуска пачками, как у ядер GPU: каждая группа вершин предлагает свой лучший улучшающий ход, и по возрастанию
+// (Δ, ранг) берутся ходы, несмежные с уже взятыми, с Δ < 0 по размерам кластеров после них и не хуже порога от Δ
+// первого. G несмежной вершины чужие ходы не меняют, поэтому ходы применяются сразу. Возвращает их число.
+int BatchRound(const Graph& graph, State& s, const DescentRules& rules) {
+  struct Proposal {
+    int delta = 0;
+    int rank = 0;
+    int v = -1;
+    int to = -1;
+    bool Before(const Proposal& other) const { return delta != other.delta ? delta < other.delta : rank < other.rank; }
+  };
+  std::array<Proposal, kBatchGroups> proposals;
+  for (int v = 0; v < s.n; ++v) {
+    Proposal& group = proposals[v % (kBatchGroups * kBatchGroupSize) / kBatchGroupSize];
+    for (int to = 0; to < s.k; ++to) {
+      if (to == s.labels[v]) continue;
+      const Proposal p{s.Delta(v, to), rules.ranks ? rules.ranks->Rank(v) : v, v, to};
+      if (p.delta < 0 && (group.v < 0 || p.Before(group))) group = p;
+    }
   }
+  std::sort(proposals.begin(), proposals.end(), [](const Proposal& a, const Proposal& b) {
+    return a.v >= 0 && (b.v < 0 || a.Before(b));
+  });
+  std::array<int, kBatchGroups> taken;
+  int count = 0;
+  int first_delta = 0;
+  for (const Proposal& p : proposals) {
+    if (p.v < 0) break;
+    if (std::any_of(taken.begin(), taken.begin() + count, [&](int u) { return graph.IsJoined(u, p.v); })) continue;
+    const int delta = s.Delta(p.v, p.to);
+    if (delta >= 0 || (count > 0 && !BatchAccepts(delta, first_delta, rules.batch_min))) continue;
+    if (count == 0) first_delta = delta;
+    s.ApplyMove(graph, p.v, p.to);
+    taken[count++] = p.v;
+  }
+  return count;
+}
+
+}  // namespace
+
+long long LocalSearch(const Graph& graph, State& state, long long* accepted_moves, const DescentRules& rules) {
+  long long applied = 0;
+  if (rules.batch) {
+    // Лучший ход раунда принимается всегда, так что пустой раунд означает локальный оптимум.
+    for (int m = BatchRound(graph, state, rules); m > 0; m = BatchRound(graph, state, rules)) applied += m;
+  } else {
+    int v = -1;
+    int to = -1;
+    for (; state.BestMove(v, to, rules.ranks) < 0; ++applied) state.ApplyMove(graph, v, to);
+  }
+  if (accepted_moves) *accepted_moves += applied;
   return state.f;
 }
 
@@ -181,6 +228,9 @@ void CheckParams(const PbilsParams& params) {
   if (params.k < 1) throw std::runtime_error("k must be >= 1");
   if (params.population < 1) throw std::runtime_error("population must be >= 1");
   if (params.gww < 0.0 || params.gww > kMaxGwwShare) throw std::runtime_error("gww must be in [0, 0.5]");
+  if (params.ls_batch_min < 0.0 || params.ls_batch_min > 1.0) {
+    throw std::runtime_error("ls-batch-min must be in [0, 1]");
+  }
 }
 
 PbilsResult SolveCpu(const Graph& graph, const PbilsParams& params) {
@@ -192,7 +242,8 @@ PbilsResult SolveCpu(const Graph& graph, const PbilsParams& params) {
   const uint64_t select_stream = StreamSeed(params.seed, kSelectStream, 0);
   const uint64_t perturb_stream = StreamSeed(params.seed, kPerturbStream, 0);
   // Правила спуска — только там, где они есть и у GPU: на узком пути.
-  const bool shuffle = params.shuffle_ties && n <= kNarrowVertices;
+  const bool narrow = n <= kNarrowVertices;
+  const bool shuffle = narrow && params.shuffle_ties;
 
   std::vector<State> population(size);
   std::vector<State> next(size);
@@ -227,6 +278,8 @@ PbilsResult SolveCpu(const Graph& graph, const PbilsParams& params) {
       next[slot] = population[chosen];  // присваивание переиспользует буферы, аллокаций тут нет
       long long applied = 0;            // счётчик на стеке: общий вектор под каждый ход — ложное разделение кэша
       DescentRules rules;
+      rules.batch = narrow && params.ls_batch;
+      rules.batch_min = BatchMinPermille(params.ls_batch_min);
       VertexRanks ranks;
       if (shuffle) {
         ranks = SlotRanks(TieSeed(params.seed, iteration), slot, n);

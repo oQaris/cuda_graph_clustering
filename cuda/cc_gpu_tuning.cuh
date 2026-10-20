@@ -68,6 +68,19 @@ inline int K2ThreadsFor(int n, int population) {
   return ValuesOf(K2Threads{}).back();
 }
 
+// Ядро k = 2 пачками: блок кратен kBatchThreads (группа вершины — варп по модулю числа групп), и из таких — наименьший,
+// где на поток не больше kK2MaxVerticesPerThread вершин.
+using K2BatchThreads = std::integer_sequence<int, 512, 1024>;
+static_assert(ValuesOf(K2BatchThreads{}).back() * ValuesOf(K2VerticesPerThread{}).back() >= kMaxVerticesNarrow,
+              "k = 2 batch kernel must cover the whole narrow path");
+
+inline int K2BatchThreadsFor(int n) {
+  for (const int threads : ValuesOf(K2BatchThreads{})) {
+    if (n <= kK2MaxVerticesPerThread * threads) return threads;
+  }
+  return ValuesOf(K2BatchThreads{}).back();
+}
+
 // Наименьшее собранное число вершин на поток, при котором блок покрывает граф.
 inline int K2VerticesPerThreadFor(int n, int threads) {
   for (const int vertices : ValuesOf(K2VerticesPerThread{})) {

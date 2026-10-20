@@ -185,6 +185,13 @@ CC_HD inline uint64_t TieSeed(uint64_t seed, int iteration) {
 }
 CC_HD inline VertexRanks SlotRanks(uint64_t ties, int slot, int n) { return VertexRanks(StreamSeed(ties, slot, 0), n); }
 
+// Порог пачки в тысячных долях: ход с Δ входит в пачку, если Δ не хуже min_permille / kPermille от Δ первого хода.
+// Сравнение в целых, а не во float: CPU и GPU решают одинаково при любой сборке.
+constexpr int kPermille = 1000;
+CC_HD inline bool BatchAccepts(int delta, int first_delta, int min_permille) {
+  return kPermille * delta <= min_permille * first_delta;
+}
+
 // С вероятностью probability — метка равновероятного другого кластера, иначе прежняя.
 CC_HD inline int PerturbedLabel(uint64_t base, uint64_t index, int iteration, int label, int k, float probability) {
   uint64_t rng = StreamSeed(base, index, iteration + kPerturbFirstStep);

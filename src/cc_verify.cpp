@@ -398,10 +398,11 @@ void TestGoWithTheWinners() {
   Check(four.labels == one.labels, "GWW: labels with 4 threads");
 }
 
-// 12. Случайные ничьи: из ходов с наименьшей Δ BestMove берёт вершину с меньшим рангом, затем меньший кластер; спуск с
-//     перестановкой кончается в локальном оптимуме с точной f; ранги — перестановка, и обратная к ней верна.
-void TestShuffledTies() {
-  std::printf("shuffled ties\n");
+// 12. Правила спуска. Из ходов с наименьшей Δ BestMove берёт вершину с меньшим рангом, затем меньший кластер; спуск
+//     с перестановкой и пачками, вместе и порознь, кончается в локальном оптимуме с точной f; ранги — перестановка,
+//     и обратная к ней верна.
+void TestDescentRules() {
+  std::printf("descent rules: shuffled ties, batches\n");
   uint64_t rng = 4040;
   for (const unsigned n : {23u, 80u, 700u}) {
     for (const int k : {2, 3, 6}) {
@@ -428,15 +429,28 @@ void TestShuffledTies() {
       CheckEq(state.BestMove(v, to, &ranks), want, "best delta with ranks, " + what);
       Check(v == want_v && to == want_to, "best move with ranks, " + what);
 
-      const long long start = state.f;
-      cc::DescentRules rules;
-      rules.ranks = &ranks;
-      cc::LocalSearch(graph, state, nullptr, rules);
-      Check(state.f <= start, "f did not increase, " + what);
-      CheckEq(state.f, cc::ObjectiveDirect(graph, state.labels), "f exact, " + what);
-      Check(state.BestMove(v, to) >= 0, "local optimum, " + what);
+      for (const bool shuffle : {false, true}) {
+        for (const bool batch : {false, true}) {
+          cc::DescentRules rules;
+          rules.ranks = shuffle ? &ranks : nullptr;
+          rules.batch = batch;
+          rules.batch_min = cc::BatchMinPermille(0.5);
+          cc::State descended = state;
+          long long moves = 0;
+          cc::LocalSearch(graph, descended, &moves, rules);
+          const std::string how = what + " shuffle=" + std::to_string(shuffle) + " batch=" + std::to_string(batch);
+          Check(descended.f < state.f || (moves == 0 && descended.f == state.f), "f decreased, " + how);
+          CheckEq(descended.f, cc::ObjectiveDirect(graph, descended.labels), "f exact, " + how);
+          Check(descended.BestMove(v, to) >= 0, "local optimum, " + how);
+        }
+      }
     }
   }
+  // Порог пачки в целых: граница доли входит, во float 0,8 · (−5) могло бы округлиться в любую сторону.
+  Check(cc::BatchAccepts(-5, -10, 500) && !cc::BatchAccepts(-4, -10, 500), "batch threshold 0.5");
+  Check(cc::BatchAccepts(-4, -5, cc::BatchMinPermille(0.8)), "batch threshold 0.8 at the boundary");
+  Check(cc::BatchAccepts(-1, -9, 0) && cc::BatchAccepts(-9, -9, 1000) && !cc::BatchAccepts(-8, -9, 1000),
+        "batch threshold 0 and 1");
   for (const int n : {1, 2, 7, 64, 1000, 32767}) {
     const cc::VertexRanks ranks(cc::NextU32(rng), n);
     std::vector<char> seen(n, 0);
@@ -464,7 +478,7 @@ int main() {
   TestTagsGraph();
   TestEdgeList();
   TestGoWithTheWinners();
-  TestShuffledTies();
+  TestDescentRules();
 
   std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
   return g_failures == 0 ? 0 : 1;

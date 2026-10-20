@@ -3,7 +3,8 @@
 //
 //   для каждого слота популяции:
 //     турнирная селекция из текущей популяции
-//     локальный поиск до локального оптимума  -> кандидат в рекорд (ничьи по случайной перестановке вершин)
+//     локальный поиск до локального оптимума  -> кандидат в рекорд (одиночными ходами или пачками несмежных,
+//                                                  ничьи по случайной перестановке вершин)
 //   GWW (go with the winners, нет в бейзлайне): худшая доля gww оптимумов заменяется копиями лучших
 //   для каждого слота: случайное возмущение   -> член следующей популяции
 //   останов — когда рекорд не улучшался early_stop итераций подряд
@@ -15,6 +16,7 @@
 #pragma once
 
 #include <chrono>
+#include <cmath>
 #include <cstdint>
 #include <cstdio>
 #include <vector>
@@ -43,6 +45,8 @@ struct PbilsParams {
   double perturbation = 0.4;  // вероятность перемаркировки вершины
   double gww = 0.1;           // доля популяции, заменяемая копиями лучших; 0 — PBILS бейзлайна
   bool shuffle_ties = true;   // ничьи в спуске по случайной перестановке вершин, своей у особи и итерации
+  bool ls_batch = true;       // спуск пачками несмежных ходов, по предложению от группы вершин
+  double ls_batch_min = 0.5;  // в пачку — только ходы с Δ не хуже этой доли Δ лучшего хода раунда
   int threads = 1;            // только CPU: сколько особей популяции считать сразу
   uint64_t seed = 1;
   double time_limit_sec = 0.0;  // 0 отключает лимит
@@ -110,6 +114,8 @@ struct State {
   // Лучший ход наискорейшего спуска: возвращает дельту (< 0 — улучшение) и пишет ход в out_v, out_to. Из ходов с
   // равной дельтой — вершины с меньшим рангом в ranks, без ranks — с меньшим номером.
   int BestMove(int& out_v, int& out_to, const VertexRanks* ranks = nullptr) const;
+  int Delta(int v, int to) const { return MoveDelta(sizes[labels[v]], sizes[to], G(labels[v], v), G(to, v)); }
+  int G(int c, int v) const { return g[(size_t)c * n + v]; }
   void ApplyMove(const Graph& graph, int v, int to);
 };
 
@@ -117,12 +123,20 @@ struct State {
 // поэтому и CPU применяет их только до этого размера.
 constexpr int kNarrowVertices = 32767;
 
+// Спуск пачками: группа вершины v — (v mod kBatchGroups * kBatchGroupSize) / kBatchGroupSize, как варп на GPU.
+constexpr int kBatchGroups = 16;
+constexpr int kBatchGroupSize = 32;
+
 // Правила спуска сверх наискорейшего, ход в ход как у ядер GPU.
 struct DescentRules {
   const VertexRanks* ranks = nullptr;  // ничьи по перестановке вершин; nullptr — по номеру
+  bool batch = false;                  // спуск пачками несмежных ходов вместо одиночных
+  int batch_min = 0;                   // порог пачки в тысячных, см. BatchAccepts
 };
 
-// Выполняет строго улучшающие одиночные ходы, пока такие остаются.
+inline int BatchMinPermille(double share) { return (int)std::lround(share * kPermille); }
+
+// Спуск до локального оптимума: строго улучшающие ходы, одиночные или пачками, пока такие остаются.
 long long LocalSearch(const Graph& graph, State& state, long long* accepted_moves = nullptr,
                       const DescentRules& rules = {});
 

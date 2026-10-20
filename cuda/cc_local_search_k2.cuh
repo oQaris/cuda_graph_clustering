@@ -16,119 +16,145 @@ constexpr int kEStep = 2;  // на сколько перенос вершины 
 // Вершины варпа лежат в одном слове строки смежности: загрузка одна на варп, а бит потока в слове — его lane.
 static_assert(kWarpSize == (int)kWordBits, "one adjacency word per warp");
 
-// Узкий путь, всё состояние в регистрах. Поток владеет вершинами u = tid + j * kThreads, j < kVpt: e и бит метки
-// каждой, а n0 ведёт сам (выбранный ход видят все). За ход память читает только строку смежности v, правка e слита со
-// сканом следующего хода. kShuffle: ничьи по перестановке вершин, как у общего ядра.
+// s = n1 - n0 + 1 и Δ переноса вершины с меткой label и разностью e при нём.
+__device__ __forceinline__ int K2Gap(int n, int n0) { return n - 2 * n0 + 1; }
+__device__ __forceinline__ int K2Delta(unsigned label, int s, int e) { return label ? 2 - s + 2 * e : s - 2 * e; }
+
+// Поток ядер k = 2 узкого пути: e и бит метки каждой своей вершины u = tid + j * kThreads, j < kVpt, и лучший ход
+// среди них. kShuffle: ничьи по перестановке вершин, как у общего ядра; в ключе хода тогда вместо вершины её ранг.
 template <int kThreads, int kVpt, bool kShuffle>
-__global__ void __launch_bounds__(kThreads)
-    KernelLocalSearch2(const uint32_t* __restrict__ bits, int words, int n, int* all_labels, Gain* all_g, int* sizes,
-                       long long* f, unsigned long long* moves, uint64_t ties) {
+struct K2Thread {
   using Key = MoveKey<unsigned>;
-  constexpr int kWarps = kThreads / kWarpSize;
   static_assert(kVpt <= (int)(8 * sizeof(unsigned)), "labels of a thread are packed into one unsigned");
   static_assert(kMaxVerticesNarrow < Key::kOffset && 2 * kMaxVerticesNarrow < (1 << Key::kHalfBits),
                 "n and vertex << 1 | label must fit the halves of a 32-bit key");
+  static constexpr int kIdleE = -(1 << 29);  // e вершины за n: её перенос не улучшает f, а правку отсекает active
 
-  const int sol = blockIdx.x;
-  const int tid = threadIdx.x;
-  const uint32_t lane_bit = 1u << (threadIdx.x % kWordBits);
-  int* labels = all_labels + (size_t)sol * n;
-  Gain* g = all_g + (size_t)sol * 2 * n;
-  __shared__ unsigned warp_best[2][kWarps];
-
-  constexpr int kIdleE = -(1 << 29);  // e вершины за пределами n: её перенос не улучшает f, а правку отсекает active
   int e[kVpt];
   unsigned label = 0;
   unsigned active = 0;
-#pragma unroll
-  for (int j = 0; j < kVpt; ++j) {
-    const int v = tid + j * kThreads;
-    e[j] = kIdleE;
-    if (v < n) {
-      e[j] = (int)g[n + v] - (int)g[v];
-      label |= (unsigned)labels[v] << j;
-      active |= 1u << j;
-    }
-  }
-  int n0 = sizes[(size_t)sol * 2];
-  long long objective = f[sol];
-  const VertexRanks ranks = kShuffle ? SlotRanks(ties, sol, n) : VertexRanks();
-  const int rank_first = kShuffle ? ranks.Rank(tid) : 0;
-  [[maybe_unused]] const int rank_step = kShuffle ? ranks.Step(kThreads) : 0;
-
-  // Лучший ход потока: перебор по возрастанию j со строгим сравнением даёт при равной Δ меньшую вершину, с kShuffle
-  // сравниваются ранги. В ключе вместо вершины её ранг, а вместо пары кластеров — метка.
-  int best_delta = 0;
+  VertexRanks ranks;
+  int rank_first = 0;
+  int rank_step = 0;
+  int best_delta = 0;  // лучший ход: Δ, номер j, ранг и e его вершины
   int best_j = 0;
   int best_rank = -1;
-  auto consider = [&](int delta, int j, int rank) {
-    if (delta < best_delta || (kShuffle && delta == best_delta && rank < best_rank)) {
-      best_delta = delta;
-      best_j = j;
-      best_rank = rank;
-    }
-  };
-  auto key_of = [&] {
-    if (best_delta >= 0) return Key::kNone;
-    const unsigned vertex = kShuffle ? best_rank : tid + best_j * kThreads;
-    return Key::Pack(best_delta, vertex << 1 | ((label >> best_j) & 1u));
-  };
-  {
-    const int s = n - 2 * n0 + 1;
-    int rank = rank_first;
+  int best_e = 0;
+
+  __device__ __forceinline__ K2Thread(int n, const int* labels, const Gain* g, uint64_t ties, int sol) {
 #pragma unroll
     for (int j = 0; j < kVpt; ++j) {
-      consider(((label >> j) & 1u) ? 2 - s + 2 * e[j] : s - 2 * e[j], j, rank);
-      if constexpr (kShuffle) rank = ranks.Next(rank, rank_step);
+      const int v = threadIdx.x + j * kThreads;
+      e[j] = kIdleE;
+      if (v < n) {
+        e[j] = (int)g[n + v] - (int)g[v];
+        label |= (unsigned)labels[v] << j;
+        active |= 1u << j;
+      }
+    }
+    if constexpr (kShuffle) {
+      ranks = SlotRanks(ties, sol, n);
+      rank_first = ranks.Rank(threadIdx.x);
+      rank_step = ranks.Step(kThreads);  // ранги своих вершин поток получает приращением, без деления
     }
   }
-  unsigned key = key_of();
 
-  unsigned long long applied = 0;
-  int parity = 0;
-  while (true) {
-    const unsigned best = BlockMin<kWarps>(key, warp_best[parity]);
-    if (best == Key::kNone) break;
-    parity ^= 1;
-
-    const unsigned move = Key::Move(best);
-    const int v = kShuffle ? ranks.Vertex((int)(move >> 1)) : (int)(move >> 1);
-    const unsigned from = move & 1u;
-    n0 += from ? 1 : -1;
-    const int s = n - 2 * n0 + 1;
-    const int step = from ? -kEStep : kEStep;
-    if (v % kThreads == tid) label ^= 1u << (v / kThreads);
-
-    const uint32_t* row = bits + (size_t)v * words;
+  // Лучший ход по своим вершинам; перед оценкой вершины j вызывается shift(j). Перебор по возрастанию j со строгим
+  // сравнением даёт при равной Δ меньшую вершину, с kShuffle сравниваются ранги.
+  template <typename Shift>
+  __device__ __forceinline__ void Scan(int s, Shift&& shift) {
     best_delta = 0;
-    best_j = 0;
     best_rank = -1;
     int rank = rank_first;
 #pragma unroll
     for (int j = 0; j < kVpt; ++j) {
-      // За конец строки выходят только вершины за пределами n: им хватит последнего слова.
-      const int word = min((int)((tid + j * kThreads) / kWordBits), words - 1);
-      if ((__ldg(row + word) & lane_bit) && ((active >> j) & 1u)) e[j] += step;
-      consider(((label >> j) & 1u) ? 2 - s + 2 * e[j] : s - 2 * e[j], j, rank);
+      shift(j);
+      const int delta = K2Delta((label >> j) & 1u, s, e[j]);
+      if (delta < best_delta || (kShuffle && delta == best_delta && rank < best_rank)) {
+        best_delta = delta;
+        best_j = j;
+        best_rank = rank;
+        best_e = e[j];
+      }
       if constexpr (kShuffle) rank = ranks.Next(rank, rank_step);
     }
-    key = key_of();
+  }
+  __device__ __forceinline__ void Scan(int s) {
+    Scan(s, [](int) {});
+  }
+
+  // Перенос вершины со строкой смежности row на step меняет e её соседей. За конец строки выходят только вершины за
+  // пределами n: им хватит последнего слова.
+  __device__ __forceinline__ void Shift(int j, const uint32_t* row, int words, int step) {
+    const int word = min((int)((threadIdx.x + j * kThreads) / kWordBits), words - 1);
+    if ((__ldg(row + word) & (1u << threadIdx.x % kWordBits)) && ((active >> j) & 1u)) e[j] += step;
+  }
+
+  // Ключ лучшего хода: Δ и вершина << 1 | метка (цель однозначна); kNone, если улучшающего хода нет.
+  __device__ __forceinline__ unsigned BestKey() const {
+    if (best_delta >= 0) return Key::kNone;
+    const unsigned vertex = kShuffle ? best_rank : threadIdx.x + best_j * kThreads;
+    return Key::Pack(best_delta, vertex << 1 | ((label >> best_j) & 1u));
+  }
+  __device__ __forceinline__ int Vertex(unsigned key) const {
+    const int packed = (int)(Key::Move(key) >> 1);
+    return kShuffle ? ranks.Vertex(packed) : packed;
+  }
+  __device__ __forceinline__ void Flip(int v) {
+    if (v % kThreads == (int)threadIdx.x) label ^= 1u << (v / kThreads);
+  }
+
+  // G восстанавливается из e и степени: глобальная G за спуск не менялась, а сумма её строк и есть степень.
+  __device__ __forceinline__ void Store(int n, int* labels, Gain* g) const {
+#pragma unroll
+    for (int j = 0; j < kVpt; ++j) {
+      const int v = threadIdx.x + j * kThreads;
+      if (v < n) {
+        const int degree = (int)g[v] + (int)g[n + v];
+        labels[v] = (label >> j) & 1u;
+        g[v] = (Gain)((degree - e[j]) / 2);
+        g[n + v] = (Gain)((degree + e[j]) / 2);
+      }
+    }
+  }
+};
+
+// Узкий путь, всё состояние в регистрах, n0 каждый поток ведёт сам (выбранный ход видят все). За ход память читает
+// только строку смежности v, правка e слита со сканом следующего хода.
+template <int kThreads, int kVpt, bool kShuffle>
+__global__ void __launch_bounds__(kThreads)
+    KernelLocalSearch2(const uint32_t* __restrict__ bits, int words, int n, int* all_labels, Gain* all_g, int* sizes,
+                       long long* f, unsigned long long* moves, uint64_t ties) {
+  using Thread = K2Thread<kThreads, kVpt, kShuffle>;
+  using Key = typename Thread::Key;
+  constexpr int kWarps = kThreads / kWarpSize;
+
+  const int sol = blockIdx.x;
+  int* labels = all_labels + (size_t)sol * n;
+  Gain* g = all_g + (size_t)sol * 2 * n;
+  __shared__ unsigned warp_best[2][kWarps];
+
+  Thread t(n, labels, g, ties, sol);
+  int n0 = sizes[(size_t)sol * 2];
+  long long objective = f[sol];
+  t.Scan(K2Gap(n, n0));
+  unsigned long long applied = 0;
+  for (int parity = 0;; parity ^= 1) {
+    const unsigned best = BlockMin<kWarps>(t.BestKey(), warp_best[parity]);
+    if (best == Key::kNone) break;
+    const int v = t.Vertex(best);
+    const unsigned from = Key::Move(best) & 1u;
+    const int step = from ? -kEStep : kEStep;
+    n0 += from ? 1 : -1;
+    t.Flip(v);
+    const uint32_t* row = bits + (size_t)v * words;
+    t.Scan(K2Gap(n, n0), [&](int j) { t.Shift(j, row, words, step); });
     objective += Key::Delta(best);
     ++applied;
   }
 
-  // G восстанавливается из e и степени: глобальная G за спуск не менялась, а сумма её строк и есть степень.
-#pragma unroll
-  for (int j = 0; j < kVpt; ++j) {
-    const int v = tid + j * kThreads;
-    if (v < n) {
-      const int degree = (int)g[v] + (int)g[n + v];
-      labels[v] = (label >> j) & 1u;
-      g[v] = (Gain)((degree - e[j]) / 2);
-      g[n + v] = (Gain)((degree + e[j]) / 2);
-    }
-  }
-  if (tid == 0) {
+  t.Store(n, labels, g);
+  if (threadIdx.x == 0) {
     sizes[(size_t)sol * 2] = n0;
     sizes[(size_t)sol * 2 + 1] = n - n0;
   }
