@@ -119,6 +119,7 @@ constexpr uint64_t kInitStream = 0xA11CE;
 constexpr uint64_t kSelectStream = 0x5E1EC7;
 constexpr uint64_t kPerturbStream = 0xBEEF;
 constexpr uint64_t kPerturbFirstStep = 0x5000000;  // смена любой из констант меняет все траектории
+constexpr uint64_t kTieStream = 0x7135;
 
 CC_HD inline int InitialLabel(uint64_t base, uint64_t index, int k) {
   uint64_t rng = StreamSeed(base, index, 0);
@@ -136,6 +137,53 @@ CC_HD inline int Tournament(uint64_t base, int slot, int iteration, const long l
   }
   return chosen;
 }
+
+// a⁻¹ mod n расширенным алгоритмом Евклида; 0, если НОД(a, n) ≠ 1.
+CC_HD inline int InverseMod(int a, int n) {
+  int r0 = n, r1 = a, t0 = 0, t1 = 1;
+  while (r1 != 0) {
+    const int q = r0 / r1;
+    const int r = r0 - q * r1;
+    const int t = t0 - q * t1;
+    r0 = r1;
+    r1 = r;
+    t0 = t1;
+    t1 = t;
+  }
+  return r0 == 1 ? (t0 % n + n) % n : 0;
+}
+
+// Случайная перестановка вершин для разбора ничьих в спуске: ранг вершины π(v) = (a·v + b) mod n, НОД(a, n) = 1.
+// При равной Δ ход берёт вершина с меньшим рангом, а не с меньшим номером. Только для n ≤ 32 767 (узкий путь): тогда
+// все произведения помещаются в 32 бита, а 64-битное деление на GPU медленное.
+struct VertexRanks {
+  unsigned n = 1;
+  unsigned a = 1;
+  unsigned b = 0;
+  unsigned inverse = 1;  // a⁻¹ mod n
+
+  CC_HD VertexRanks() {}
+  CC_HD VertexRanks(uint64_t seed, int vertices) {
+    if (vertices < 2) return;
+    n = vertices;
+    uint64_t rng = seed;
+    do {
+      a = 1 + RandBelow(rng, n - 1);
+      inverse = InverseMod((int)a, vertices);
+    } while (inverse == 0);
+    b = RandBelow(rng, n);
+  }
+  CC_HD int Rank(int v) const { return (int)((a * v + b) % n); }
+  CC_HD int Vertex(int rank) const { return (int)((rank + n - b) % n * inverse % n); }
+  CC_HD int Step(int stride) const { return (int)(a * stride % n); }  // π(v + stride) − π(v) mod n
+  CC_HD int Next(int rank, int step) const { return rank + step >= (int)n ? rank + step - (int)n : rank + step; }
+};
+
+// Перестановки итерации выводятся из сида TieSeed, перестановка особи — SlotRanks; так на обоих бэкендах.
+CC_HD inline uint64_t TieSeed(uint64_t seed, int iteration) {
+  return StreamSeed(StreamSeed(seed, kTieStream, 0), iteration, 0);
+}
+CC_HD inline VertexRanks SlotRanks(uint64_t ties, int slot, int n) { return VertexRanks(StreamSeed(ties, slot, 0), n); }
 
 // С вероятностью probability — метка равновероятного другого кластера, иначе прежняя.
 CC_HD inline int PerturbedLabel(uint64_t base, uint64_t index, int iteration, int label, int k, float probability) {

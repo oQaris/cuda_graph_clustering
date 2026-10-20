@@ -87,6 +87,18 @@ Flag Option(const char* name, const char* value, const char* help, T& field) {
   return {name, value, help, apply, [&field] { return ShowValue(field); }};
 }
 
+// PBILS оригинала: без GWW, турнир 5, наискорейший спуск. Опции после неё её уточняют.
+inline Flag Original(PbilsParams& p) {
+  auto apply = [&p](const char*) {
+    p.gww = 0.0;
+    p.tournament = 5;
+    p.shuffle_ties = false;
+    return true;
+  };
+  return {"--original", nullptr, "PBILS оригинала: без GWW, турнир 5, наискорейший спуск, ничьи по номеру вершины",
+          apply, nullptr};
+}
+
 inline Flag Switch(const char* name, const char* help, bool& field, bool on) {
   auto apply = [&field, on](const char*) {
     field = on;
@@ -151,6 +163,7 @@ inline std::vector<Section> Flags(Options& o) {
                   {{"pbils", kPbils},
                    {"NeighborhoodCuda", kNeighborhood},
                    {"NeighborhoodWithManyLocalSearchesCuda", kNeighborhoodWithManyLocalSearches}}),
+           Original(p),
            Option("--k", "K", "верхняя граница числа кластеров", p.k),
            Option("--pop", "P", "размер популяции; для Neighborhood — разбиений в пакете", p.population),
            Option("--tournament", "T", "размер турнира", p.tournament),
@@ -158,6 +171,9 @@ inline std::vector<Section> Flags(Options& o) {
            Option("--early-stop", "E", "остановиться после E итераций без рекорда", p.early_stop),
            Option("--perturb", "Q", "вероятность перемаркировки вершины", p.perturbation),
            Option("--gww", "R", "GWW: доля худших особей, которую заменяют копии лучших, до 0.5; 0 отключает", p.gww),
+           Switch("--shuffle-ties", "ничьи в спуске по случайной перестановке вершин, своей у особи", p.shuffle_ties,
+                  true),
+           Switch("--no-shuffle-ties", "ничьи в спуске по номеру вершины", p.shuffle_ties, false),
            Option("--seed", "S", "сид поиска", p.seed),
            Option("--threads", "T", "только CPU: сколько особей популяции считать сразу, 0 - по числу ядер", p.threads),
            Option("--time-limit", "T", "лимит времени в секундах, 0 отключает", p.time_limit_sec),
@@ -311,8 +327,11 @@ inline int Main(int argc, char** argv, const char* backend, SolverFn solve, Solv
   if (options.algorithm == kPbils) {
     std::printf("algorithm    PBILS  k=%d  pop=%d  tournament=%d  iters=%d  early-stop=%d  perturb=%.2f  gww=%.2f\n",
                 p.k, p.population, p.tournament, p.iterations, p.early_stop, p.perturbation, p.gww);
+    const bool rules = graph.Size() <= (unsigned)kNarrowVertices;  // правила спуска есть только на узком пути
+    std::printf("descent      ties=%s\n", rules && p.shuffle_ties ? "shuffled" : "by vertex");
   } else {
     std::printf("algorithm    %s  k=%d  batch=%d\n", AlgorithmName(options.algorithm), p.k, p.population);
+    std::printf("descent      ties=by vertex\n");  // CSW — наискорейший спуск оригинала
   }
   // Реально используемое число потоков: --threads 0 — по числу ядер, и больше потока на особь не берётся.
   if (!std::strcmp(backend, "cpu")) std::printf("threads      %d\n", ResolveThreads(p));

@@ -1,7 +1,9 @@
 // Neighborhood: GPU должен совпасть с последовательным перебором, включая метки при ничьих и число ходов.
+// PBILS: GPU на всех ядрах узкого пути должен пройти ту же траекторию, что CPU, с правилами спуска и без.
 #include <cstdio>
 #include <stdexcept>
 #include <string>
+#include <utility>
 
 #include "cc_gpu.hpp"
 
@@ -50,6 +52,27 @@ void Compare(const cc::Graph& graph, int batch, int kernel) {
     Check(got.accepted_moves == expected.accepted_moves, context + " moves");
     Check(got.local_searches == (local_search ? graph.Size() : 0), context + " searches");
     Check(got.clusters_used == cc::CountClustersUsed(expected.labels, 2), context + " clusters");
+  }
+}
+
+void ComparePbils(const cc::Graph& graph, int k, bool shuffle) {
+  cc::PbilsParams params;
+  params.k = k;
+  params.population = 48;
+  params.iterations = 6;
+  params.early_stop = params.iterations;
+  params.shuffle_ties = shuffle;
+  params.threads = 0;
+  const cc::PbilsResult cpu = cc::SolveCpu(graph, params);
+  for (int kernel : {cc::PbilsParams::kLocalSearchAuto, cc::PbilsParams::kLocalSearchGlobal,
+                     cc::PbilsParams::kLocalSearchShared}) {
+    params.ls_kernel = kernel;
+    const cc::PbilsResult gpu = cc::SolveGpu(graph, params);
+    const std::string context = "PBILS n=" + std::to_string(graph.Size()) + " k=" + std::to_string(k) +
+                                " kernel=" + std::to_string(kernel) + " shuffle=" + std::to_string(shuffle);
+    Check(gpu.objective == cpu.objective, context + " objective");
+    Check(gpu.labels == cpu.labels, context + " labels");
+    Check(gpu.accepted_moves == cpu.accepted_moves, context + " moves");
   }
 }
 
@@ -110,6 +133,24 @@ int main() {
         Compare(graph, (int)n + 3, cc::PbilsParams::kLocalSearchAuto);
       }
     }
+    // Разреженный граф даёт много ничьих; размеры задевают разные блоки и число вершин на поток у ядра k = 2.
+    for (const auto& [n, density] : {std::pair{300u, 0.3}, {1500u, 0.3}, {1500u, 0.005}, {4000u, 0.3}}) {
+      const auto graph = cc::Graph::ErdosRenyi(n, density, 7 + n);
+      for (int k : {2, 3, 6}) {
+        if (n > 1500 && k > 2) continue;  // CPU-эталон дорог
+        for (bool shuffle : {false, true}) ComparePbils(graph, k, shuffle);
+      }
+    }
+    // Широкий путь на малом графе — только без правил спуска: у его ядер их нет, с правилами решатель отказывается.
+    cc::PbilsParams rules;
+    rules.ls_kernel = cc::PbilsParams::kLocalSearchWide;
+    bool threw = false;
+    try {
+      cc::SolveGpu(cc::Graph::ErdosRenyi(300, 0.3, 27), rules);
+    } catch (const std::runtime_error&) {
+      threw = true;
+    }
+    Check(threw, "wide path rejects descent rules");
     std::printf("%d checks, %d failures\n", g_checks, g_failures);
     return g_failures == 0 ? 0 : 1;
   } catch (const std::exception& error) {

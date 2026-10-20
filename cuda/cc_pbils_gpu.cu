@@ -52,6 +52,7 @@ struct Plan {
   int blocks = 0;               // по блоку на особь или постоянная сетка
   int vertices_per_thread = 0;  // только kK2Registers
   size_t shared_bytes = 0;      // динамическая разделяемая память, только kShared
+  bool shuffle = false;         // ничьи по перестановке вершин, только узкий путь
 
   bool K2() const { return descent == Descent::kK2Registers || descent == Descent::kK2Wide; }
 };
@@ -80,6 +81,9 @@ Plan PlanDescent(int n, int k, const PbilsParams& params, const Device& device) 
     throw std::runtime_error("state needs " + std::to_string(shared_bytes) + " bytes of shared memory, device allows " +
                              std::to_string(device.shared_limit));
   }
+  // Правила спуска есть только у ядер узкого пути; CPU тоже применяет их только до kNarrowVertices.
+  static_assert(kMaxVerticesNarrow == kNarrowVertices, "CPU and GPU must agree on the narrow path");
+  plan.shuffle = !kWide && params.shuffle_ties;
   // Явный выбор shared или global оставляет общее ядро, чтобы с ним можно было сравнить специальные.
   const bool special = kWide ? choice != PbilsParams::kLocalSearchGlobal : choice == PbilsParams::kLocalSearchAuto;
   if (special && k == 2 && !kWide) {
@@ -238,8 +242,11 @@ struct Run {
     }
     if constexpr (std::is_same_v<GainT, Gain>) {
       if (plan.descent != Descent::kShared) return;
-      WithConstant(plan.threads, tuning::GenericThreads<Gain>{}, [&](auto threads) {
-        AllowDynamicShared(KernelLocalSearch<true, decltype(threads)::value, Gain>, plan.shared_bytes);
+      WithFlag(plan.shuffle, [&](auto shuffle) {
+        WithConstant(plan.threads, tuning::GenericThreads<Gain>{}, [&](auto threads) {
+          AllowDynamicShared(KernelLocalSearch<true, decltype(threads)::value, Gain, decltype(shuffle)::value>,
+                             plan.shared_bytes);
+        });
       });
     }
   }
@@ -271,30 +278,57 @@ void Select(Run<GainT>& run, int tournament, uint64_t stream, int iteration) {
   std::swap(run.pop, run.next);
 }
 
-template <bool kShared, typename GainT>
-void DescendGeneric(const Run<GainT>& run) {
+// Запуски — в отдельных функциях, а не в лямбдах: nvcc не всегда порождает заглушку ядра, запущенного из обобщённой
+// лямбды. ties — сид перестановок вершин этой итерации.
+template <bool kShared, int kThreads, bool kShuffle, typename GainT>
+void LaunchGeneric(const Run<GainT>& run, uint64_t ties) {
   const Population<GainT>& p = run.pop;
-  WithConstant(run.plan.threads, tuning::GenericThreads<GainT>{}, [&](auto threads) {
-    constexpr int kThreads = decltype(threads)::value;
-    KernelLocalSearch<kShared, kThreads, GainT><<<run.population, kThreads, run.plan.shared_bytes>>>(
-        run.bits, run.words, p.n, p.k, p.labels, p.g, p.sizes, p.f, run.moves);
+  KernelLocalSearch<kShared, kThreads, GainT, kShuffle><<<run.population, kThreads, run.plan.shared_bytes>>>(
+      run.bits, run.words, p.n, p.k, p.labels, p.g, p.sizes, p.f, run.moves, ties);
+}
+
+template <int kThreads, int kVpt, bool kShuffle>
+void LaunchK2(const Run<Gain>& run, uint64_t ties) {
+  const Population<Gain>& p = run.pop;
+  KernelLocalSearch2<kThreads, kVpt, kShuffle>
+      <<<run.population, kThreads>>>(run.bits, run.words, p.n, p.labels, p.g, p.sizes, p.f, run.moves, ties);
+}
+
+template <bool kShared, typename GainT>
+void DescendGeneric(const Run<GainT>& run, uint64_t ties) {
+  if constexpr (std::is_same_v<GainT, WideGain>) {  // у широкого пути правил спуска нет
+    WithConstant(run.plan.threads, tuning::GenericThreads<GainT>{},
+                 [&](auto threads) { LaunchGeneric<kShared, decltype(threads)::value, false>(run, ties); });
+  } else {
+    WithFlag(run.plan.shuffle, [&](auto shuffle) {
+      WithConstant(run.plan.threads, tuning::GenericThreads<GainT>{}, [&](auto threads) {
+        LaunchGeneric<kShared, decltype(threads)::value, decltype(shuffle)::value>(run, ties);
+      });
+    });
+  }
+}
+
+// Экземпляр ядра k = 2 по числу потоков и вершин на поток. Threads — собранные размеры блока этого ядра. Отдельная
+// функция, а не третья вложенная лямбда: так nvcc порождает код ядра.
+template <typename Threads, typename Launch>
+void WithK2Shape(const Plan& plan, Threads threads, Launch&& launch) {
+  WithConstant(plan.threads, threads, [&](auto block) {
+    WithConstant(plan.vertices_per_thread, tuning::K2VerticesPerThread{},
+                 [&](auto vertices) { launch(block, vertices); });
   });
 }
 
 // Специальные ядра есть только на одном из путей, поэтому их запуск разведён перегрузками по типу G: nvcc не всегда
 // отбрасывает ветку if constexpr с запуском ядра внутри лямбды.
-void DescendSpecial(const Run<Gain>& run) {
-  const Population<Gain>& p = run.pop;
-  WithConstant(run.plan.threads, tuning::K2Threads{}, [&](auto threads) {
-    WithConstant(run.plan.vertices_per_thread, tuning::K2VerticesPerThread{}, [&](auto vertices) {
-      constexpr int kThreads = decltype(threads)::value;
-      KernelLocalSearch2<kThreads, decltype(vertices)::value>
-          <<<run.population, kThreads>>>(run.bits, run.words, p.n, p.labels, p.g, p.sizes, p.f, run.moves);
+void DescendSpecial(const Run<Gain>& run, uint64_t ties) {
+  WithFlag(run.plan.shuffle, [&](auto shuffle) {
+    WithK2Shape(run.plan, tuning::K2Threads{}, [&](auto threads, auto vertices) {
+      LaunchK2<decltype(threads)::value, decltype(vertices)::value, decltype(shuffle)::value>(run, ties);
     });
   });
 }
 
-void DescendSpecial(const Run<WideGain>& run) {
+void DescendSpecial(const Run<WideGain>& run, uint64_t) {
   const Population<WideGain>& p = run.pop;
   CC_CUDA_CHECK(cudaMemsetAsync(run.next_individual, 0, sizeof(int)));
   if (run.plan.descent == Descent::kK2Wide) {
@@ -309,13 +343,13 @@ void DescendSpecial(const Run<WideGain>& run) {
 }
 
 template <typename GainT>
-void Descend(const Run<GainT>& run) {
+void Descend(const Run<GainT>& run, uint64_t ties) {
   if (run.plan.descent == Descent::kGlobal) {
-    DescendGeneric<false>(run);
+    DescendGeneric<false>(run, ties);
   } else if (run.plan.descent == Descent::kShared) {
-    if constexpr (std::is_same_v<GainT, Gain>) DescendGeneric<true>(run);
+    if constexpr (std::is_same_v<GainT, Gain>) DescendGeneric<true>(run, ties);
   } else {
-    DescendSpecial(run);
+    DescendSpecial(run, ties);
   }
   CheckLaunch();
 }
@@ -365,7 +399,7 @@ PbilsResult Solve(const Graph& graph, const PbilsParams& params) {
   PullRecord(run, host_f, result);
   for (int iteration = 0; iteration < params.iterations; ++iteration) {
     Select(run, params.tournament, select_stream, iteration);
-    Descend(run);
+    Descend(run, TieSeed(params.seed, iteration));
     if (progress.Next(result, PullRecord(run, host_f, result))) break;
     if (run.copies > 0) CopyWinners(run, host_f);
 
@@ -395,6 +429,7 @@ PbilsResult SolveNeighborhood(const Graph& graph, const PbilsParams& params, boo
   const int n = (int)graph.Size();
   batch.population = std::min(params.population, n);
   batch.gww = 0.0;
+  batch.shuffle_ties = false;  // CSW — наискорейший спуск с ничьими по номеру вершины, как у оригинала
   Run<GainT> run(graph, batch, false);
   const int capacity = batch.population;
   PbilsResult result;
@@ -407,7 +442,7 @@ PbilsResult SolveNeighborhood(const Graph& graph, const PbilsParams& params, boo
     CheckLaunch();
     Rebuild(run);
     if (local_search) {
-      Descend(run);
+      Descend(run, 0);
       result.local_searches += run.population;
     }
     PullRecord(run, host_f, result);
@@ -450,6 +485,10 @@ PbilsResult SolveGpu(const Graph& graph, const PbilsParams& params) {
   }
   // --ls-kernel wide включает широкий путь и на малом графе, чтобы оба пути можно было сравнить на одном инстансе.
   const bool wide = n > gpu::kMaxVerticesNarrow || params.ls_kernel == PbilsParams::kLocalSearchWide;
+  // У широкого пути нет правил спуска, а CPU на таком графе их применяет: траектории разошлись бы.
+  if (wide && n <= kNarrowVertices && params.shuffle_ties) {
+    throw std::runtime_error("--ls-kernel wide has no descent rules: add --original or --no-shuffle-ties");
+  }
   return wide ? gpu::Solve<gpu::WideGain>(graph, params) : gpu::Solve<gpu::Gain>(graph, params);
 }
 

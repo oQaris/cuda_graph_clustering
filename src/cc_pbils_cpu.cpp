@@ -96,19 +96,22 @@ void State::Rebuild(const Graph& graph) {
 
 // Индекс g[(size_t)c * n + v] считается на месте намеренно: указатели строк G в отдельном массиве добавляют
 // косвенность, и на замере это ~10% медленнее.
-int State::BestMove(int& out_v, int& out_to) const {
+int State::BestMove(int& out_v, int& out_to, const VertexRanks* ranks) const {
   int best = 0;
+  int best_rank = 0;
   out_v = -1;
   out_to = -1;
   for (int v = 0; v < n; ++v) {
     const int from = labels[v];
     const int g_from = g[(size_t)from * n + v];
     const int size_from = sizes[from];
+    const int rank = ranks ? ranks->Rank(v) : v;
     for (int to = 0; to < k; ++to) {
       if (to == from) continue;
       const int delta = MoveDelta(size_from, sizes[to], g_from, g[(size_t)to * n + v]);
-      if (delta < best) {
+      if (delta < best || (delta == best && best < 0 && rank < best_rank)) {
         best = delta;
+        best_rank = rank;
         out_v = v;
         out_to = to;
       }
@@ -138,10 +141,10 @@ void State::ApplyMove(const Graph& graph, int v, int to) {
   f += delta;
 }
 
-long long LocalSearch(const Graph& graph, State& state, long long* accepted_moves) {
+long long LocalSearch(const Graph& graph, State& state, long long* accepted_moves, const DescentRules& rules) {
   int v = -1;
   int to = -1;
-  while (state.BestMove(v, to) < 0) {
+  while (state.BestMove(v, to, rules.ranks) < 0) {
     state.ApplyMove(graph, v, to);
     if (accepted_moves) ++*accepted_moves;
   }
@@ -188,6 +191,8 @@ PbilsResult SolveCpu(const Graph& graph, const PbilsParams& params) {
   const uint64_t init_stream = StreamSeed(params.seed, kInitStream, 0);
   const uint64_t select_stream = StreamSeed(params.seed, kSelectStream, 0);
   const uint64_t perturb_stream = StreamSeed(params.seed, kPerturbStream, 0);
+  // Правила спуска — только там, где они есть и у GPU: на узком пути.
+  const bool shuffle = params.shuffle_ties && n <= kNarrowVertices;
 
   std::vector<State> population(size);
   std::vector<State> next(size);
@@ -221,7 +226,13 @@ PbilsResult SolveCpu(const Graph& graph, const PbilsParams& params) {
       const int chosen = Tournament(select_stream, slot, iteration, fitness.data(), size, params.tournament);
       next[slot] = population[chosen];  // присваивание переиспользует буферы, аллокаций тут нет
       long long applied = 0;            // счётчик на стеке: общий вектор под каждый ход — ложное разделение кэша
-      LocalSearch(graph, next[slot], &applied);
+      DescentRules rules;
+      VertexRanks ranks;
+      if (shuffle) {
+        ranks = SlotRanks(TieSeed(params.seed, iteration), slot, n);
+        rules.ranks = &ranks;
+      }
+      LocalSearch(graph, next[slot], &applied, rules);
       moves[slot] = applied;
     });
 

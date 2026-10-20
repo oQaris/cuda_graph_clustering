@@ -3,7 +3,7 @@
 //
 //   для каждого слота популяции:
 //     турнирная селекция из текущей популяции
-//     локальный поиск до локального оптимума  -> кандидат в рекорд
+//     локальный поиск до локального оптимума  -> кандидат в рекорд (ничьи по случайной перестановке вершин)
 //   GWW (go with the winners, нет в бейзлайне): худшая доля gww оптимумов заменяется копиями лучших
 //   для каждого слота: случайное возмущение   -> член следующей популяции
 //   останов — когда рекорд не улучшался early_stop итераций подряд
@@ -20,6 +20,7 @@
 #include <vector>
 
 #include "cc_graph.hpp"
+#include "cc_math.hpp"
 
 namespace cc {
 
@@ -41,6 +42,7 @@ struct PbilsParams {
   int early_stop = 6;
   double perturbation = 0.4;  // вероятность перемаркировки вершины
   double gww = 0.1;           // доля популяции, заменяемая копиями лучших; 0 — PBILS бейзлайна
+  bool shuffle_ties = true;   // ничьи в спуске по случайной перестановке вершин, своей у особи и итерации
   int threads = 1;            // только CPU: сколько особей популяции считать сразу
   uint64_t seed = 1;
   double time_limit_sec = 0.0;  // 0 отключает лимит
@@ -105,13 +107,24 @@ struct State {
   void Init(int vertices, int clusters);
   // Пересчитывает g, sizes и f по labels: строка смежности пересекается с маской каждого кластера через popcount.
   void Rebuild(const Graph& graph);
-  // Лучший ход наискорейшего спуска: возвращает дельту (< 0 — улучшение) и пишет ход в out_v, out_to.
-  int BestMove(int& out_v, int& out_to) const;
+  // Лучший ход наискорейшего спуска: возвращает дельту (< 0 — улучшение) и пишет ход в out_v, out_to. Из ходов с
+  // равной дельтой — вершины с меньшим рангом в ranks, без ranks — с меньшим номером.
+  int BestMove(int& out_v, int& out_to, const VertexRanks* ranks = nullptr) const;
   void ApplyMove(const Graph& graph, int v, int to);
 };
 
+// До этого размера GPU идёт узким путём (16-битная G). Правила спуска сверх наискорейшего есть только у его ядер,
+// поэтому и CPU применяет их только до этого размера.
+constexpr int kNarrowVertices = 32767;
+
+// Правила спуска сверх наискорейшего, ход в ход как у ядер GPU.
+struct DescentRules {
+  const VertexRanks* ranks = nullptr;  // ничьи по перестановке вершин; nullptr — по номеру
+};
+
 // Выполняет строго улучшающие одиночные ходы, пока такие остаются.
-long long LocalSearch(const Graph& graph, State& state, long long* accepted_moves = nullptr);
+long long LocalSearch(const Graph& graph, State& state, long long* accepted_moves = nullptr,
+                      const DescentRules& rules = {});
 
 // Перемаркирует каждую вершину с вероятностью probability в равновероятный другой кластер и пересчитывает G. Сид
 // вершины выводится из (seed, slot, vertex, iteration), как в KernelPerturb, а не из общего состояния: только так

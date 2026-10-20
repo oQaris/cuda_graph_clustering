@@ -18,11 +18,11 @@ static_assert(kWarpSize == (int)kWordBits, "one adjacency word per warp");
 
 // Узкий путь, всё состояние в регистрах. Поток владеет вершинами u = tid + j * kThreads, j < kVpt: e и бит метки
 // каждой, а n0 ведёт сам (выбранный ход видят все). За ход память читает только строку смежности v, правка e слита со
-// сканом следующего хода.
-template <int kThreads, int kVpt>
+// сканом следующего хода. kShuffle: ничьи по перестановке вершин, как у общего ядра.
+template <int kThreads, int kVpt, bool kShuffle>
 __global__ void __launch_bounds__(kThreads)
     KernelLocalSearch2(const uint32_t* __restrict__ bits, int words, int n, int* all_labels, Gain* all_g, int* sizes,
-                       long long* f, unsigned long long* moves) {
+                       long long* f, unsigned long long* moves, uint64_t ties) {
   using Key = MoveKey<unsigned>;
   constexpr int kWarps = kThreads / kWarpSize;
   static_assert(kVpt <= (int)(8 * sizeof(unsigned)), "labels of a thread are packed into one unsigned");
@@ -52,26 +52,37 @@ __global__ void __launch_bounds__(kThreads)
   }
   int n0 = sizes[(size_t)sol * 2];
   long long objective = f[sol];
+  const VertexRanks ranks = kShuffle ? SlotRanks(ties, sol, n) : VertexRanks();
+  const int rank_first = kShuffle ? ranks.Rank(tid) : 0;
+  [[maybe_unused]] const int rank_step = kShuffle ? ranks.Step(kThreads) : 0;
 
-  // Лучший ход потока ищется строгим сравнением по возрастанию j — при равной Δ это меньшая вершина.
-  auto key_of = [&](int delta, int j) {
-    if (delta >= 0) return Key::kNone;
-    return Key::Pack(delta, (unsigned)(tid + j * kThreads) << 1 | ((label >> j) & 1u));
-  };
+  // Лучший ход потока: перебор по возрастанию j со строгим сравнением даёт при равной Δ меньшую вершину, с kShuffle
+  // сравниваются ранги. В ключе вместо вершины её ранг, а вместо пары кластеров — метка.
   int best_delta = 0;
   int best_j = 0;
+  int best_rank = -1;
+  auto consider = [&](int delta, int j, int rank) {
+    if (delta < best_delta || (kShuffle && delta == best_delta && rank < best_rank)) {
+      best_delta = delta;
+      best_j = j;
+      best_rank = rank;
+    }
+  };
+  auto key_of = [&] {
+    if (best_delta >= 0) return Key::kNone;
+    const unsigned vertex = kShuffle ? best_rank : tid + best_j * kThreads;
+    return Key::Pack(best_delta, vertex << 1 | ((label >> best_j) & 1u));
+  };
   {
     const int s = n - 2 * n0 + 1;
+    int rank = rank_first;
 #pragma unroll
     for (int j = 0; j < kVpt; ++j) {
-      const int delta = ((label >> j) & 1u) ? 2 - s + 2 * e[j] : s - 2 * e[j];
-      if (delta < best_delta) {
-        best_delta = delta;
-        best_j = j;
-      }
+      consider(((label >> j) & 1u) ? 2 - s + 2 * e[j] : s - 2 * e[j], j, rank);
+      if constexpr (kShuffle) rank = ranks.Next(rank, rank_step);
     }
   }
-  unsigned key = key_of(best_delta, best_j);
+  unsigned key = key_of();
 
   unsigned long long applied = 0;
   int parity = 0;
@@ -81,7 +92,7 @@ __global__ void __launch_bounds__(kThreads)
     parity ^= 1;
 
     const unsigned move = Key::Move(best);
-    const int v = (int)(move >> 1);
+    const int v = kShuffle ? ranks.Vertex((int)(move >> 1)) : (int)(move >> 1);
     const unsigned from = move & 1u;
     n0 += from ? 1 : -1;
     const int s = n - 2 * n0 + 1;
@@ -91,18 +102,17 @@ __global__ void __launch_bounds__(kThreads)
     const uint32_t* row = bits + (size_t)v * words;
     best_delta = 0;
     best_j = 0;
+    best_rank = -1;
+    int rank = rank_first;
 #pragma unroll
     for (int j = 0; j < kVpt; ++j) {
       // За конец строки выходят только вершины за пределами n: им хватит последнего слова.
       const int word = min((int)((tid + j * kThreads) / kWordBits), words - 1);
       if ((__ldg(row + word) & lane_bit) && ((active >> j) & 1u)) e[j] += step;
-      const int delta = ((label >> j) & 1u) ? 2 - s + 2 * e[j] : s - 2 * e[j];
-      if (delta < best_delta) {
-        best_delta = delta;
-        best_j = j;
-      }
+      consider(((label >> j) & 1u) ? 2 - s + 2 * e[j] : s - 2 * e[j], j, rank);
+      if constexpr (kShuffle) rank = ranks.Next(rank, rank_step);
     }
-    key = key_of(best_delta, best_j);
+    key = key_of();
     objective += Key::Delta(best);
     ++applied;
   }

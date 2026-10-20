@@ -6,6 +6,7 @@
 #include <limits>
 #include <stdexcept>
 #include <string>
+#include <type_traits>
 #include <utility>
 
 #include "cc_gpu.hpp"
@@ -154,6 +155,16 @@ template <int... Values, typename Body>
 void WithConstant(int value, std::integer_sequence<int, Values...>, Body&& body) {
   const bool found = ((value == Values ? (body(std::integral_constant<int, Values>{}), true) : false) || ...);
   if (!found) throw std::logic_error("no kernel instance for " + std::to_string(value));
+}
+
+// То же для флага: body(std::true_type{}) или body(std::false_type{}).
+template <typename Body>
+void WithFlag(bool flag, Body&& body) {
+  if (flag) {
+    body(std::true_type{});
+  } else {
+    body(std::false_type{});
+  }
 }
 
 }  // namespace cc::gpu

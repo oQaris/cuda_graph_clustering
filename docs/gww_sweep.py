@@ -56,8 +56,9 @@ def append(path, fields, rows):
 
 
 def solve(instance, k, pop, share, runs, extra):
-    cmd = [GPU] + instance + ['--k', str(k), '--pop', str(pop), '--gww', share, '--seed', '1', '--runs', str(runs),
-                              '--verbose', '--no-verify'] + extra
+    # --original: замер шёл до правил спуска, GWW задаётся поверх
+    cmd = [GPU] + instance + ['--k', str(k), '--pop', str(pop), '--original', '--gww', share, '--seed', '1',
+                              '--runs', str(runs), '--verbose', '--no-verify'] + extra
     out = subprocess.run(cmd, capture_output=True, text=True).stdout
     curves, finals, current = {}, {}, []
     for line in out.splitlines():

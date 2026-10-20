@@ -398,6 +398,58 @@ void TestGoWithTheWinners() {
   Check(four.labels == one.labels, "GWW: labels with 4 threads");
 }
 
+// 12. Случайные ничьи: из ходов с наименьшей Δ BestMove берёт вершину с меньшим рангом, затем меньший кластер; спуск с
+//     перестановкой кончается в локальном оптимуме с точной f; ранги — перестановка, и обратная к ней верна.
+void TestShuffledTies() {
+  std::printf("shuffled ties\n");
+  uint64_t rng = 4040;
+  for (const unsigned n : {23u, 80u, 700u}) {
+    for (const int k : {2, 3, 6}) {
+      const cc::Graph graph = cc::Graph::ErdosRenyi(n, 0.3, cc::NextU32(rng));
+      const cc::VertexRanks ranks(cc::NextU32(rng), (int)n);
+      cc::State state = RandomState(graph, k, rng);
+      const std::string what = "n=" + std::to_string(n) + " k=" + std::to_string(k);
+      int want = 0, want_v = -1, want_to = -1;
+      for (int v = 0; v < (int)n; ++v) {
+        const int from = state.labels[v];
+        for (int to = 0; to < k; ++to) {
+          if (to == from) continue;
+          const int delta = cc::MoveDelta(state.sizes[from], state.sizes[to], state.g[(size_t)from * n + v],
+                                          state.g[(size_t)to * n + v]);
+          const bool tie = delta == want && want < 0 && ranks.Rank(v) < ranks.Rank(want_v);
+          if (delta < want || tie) {
+            want = delta;
+            want_v = v;
+            want_to = to;
+          }
+        }
+      }
+      int v = -1, to = -1;
+      CheckEq(state.BestMove(v, to, &ranks), want, "best delta with ranks, " + what);
+      Check(v == want_v && to == want_to, "best move with ranks, " + what);
+
+      const long long start = state.f;
+      cc::DescentRules rules;
+      rules.ranks = &ranks;
+      cc::LocalSearch(graph, state, nullptr, rules);
+      Check(state.f <= start, "f did not increase, " + what);
+      CheckEq(state.f, cc::ObjectiveDirect(graph, state.labels), "f exact, " + what);
+      Check(state.BestMove(v, to) >= 0, "local optimum, " + what);
+    }
+  }
+  for (const int n : {1, 2, 7, 64, 1000, 32767}) {
+    const cc::VertexRanks ranks(cc::NextU32(rng), n);
+    std::vector<char> seen(n, 0);
+    bool inverse = true;
+    for (int v = 0; v < n; ++v) {
+      seen[ranks.Rank(v)] = 1;
+      inverse &= ranks.Vertex(ranks.Rank(v)) == v;
+    }
+    Check(std::all_of(seen.begin(), seen.end(), [](char c) { return c != 0; }), "ranks are a permutation");
+    Check(inverse, "rank inverse, n=" + std::to_string(n));
+  }
+}
+
 }  // namespace
 
 int main() {
@@ -412,6 +464,7 @@ int main() {
   TestTagsGraph();
   TestEdgeList();
   TestGoWithTheWinners();
+  TestShuffledTies();
 
   std::printf("\n%d checks, %d failures\n", g_checks, g_failures);
   return g_failures == 0 ? 0 : 1;

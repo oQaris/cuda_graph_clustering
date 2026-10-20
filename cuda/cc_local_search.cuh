@@ -11,11 +11,12 @@ namespace cc::gpu {
 
 // Наискорейший спуск по одиночным переносам вершин до локального оптимума, блок на особь, один барьер на ход.
 // kShared: G и метки на время спуска копируются в разделяемую память (2kn + n байт, хост проверяет заранее), иначе
-// читаются прямо из глобальной. Оба варианта проходят одну траекторию.
-template <bool kShared, int kThreads, typename GainT>
+// читаются прямо из глобальной. Оба варианта проходят одну траекторию. kShuffle: ничьи по перестановке вершин особи
+// из сида ties, в ключе хода вместо вершины — её ранг.
+template <bool kShared, int kThreads, typename GainT, bool kShuffle>
 __global__ void __launch_bounds__(kThreads)
     KernelLocalSearch(const uint32_t* __restrict__ bits, int words, int n, int k, int* all_labels, GainT* all_g,
-                      int* all_sizes, long long* f, unsigned long long* moves) {
+                      int* all_sizes, long long* f, unsigned long long* moves, uint64_t ties) {
   using Label = std::conditional_t<kShared, signed char, int>;  // байт на метку: в разделяемую влезает больший граф
   using Key = MoveKey<unsigned long long>;
   using Move = PackedMove<BitWidth(kMaxClusters - 1)>;
@@ -26,6 +27,8 @@ __global__ void __launch_bounds__(kThreads)
   int* labels = all_labels + (size_t)sol * n;
   GainT* g = all_g + (size_t)sol * k * n;
   int* sizes = all_sizes + (size_t)sol * k;
+  const VertexRanks ranks = kShuffle ? SlotRanks(ties, sol, n) : VertexRanks();
+  const int rank_step = ranks.Step(kThreads);  // ранги своих вершин поток получает приращением, без деления
 
   // Поток владеет вершинами v = tid (mod kThreads) и в копировании, и в скане, и в правке G: читает и пишет только
   // свои элементы, поэтому барьеры после копирования и после хода не нужны.
@@ -63,16 +66,16 @@ __global__ void __launch_bounds__(kThreads)
     int best_v = -1;
     int best_from = 0;
     int best_to = 0;
-    for (int v = tid; v < n; v += kThreads) {
+    for (int v = tid, rank = ranks.Rank(tid); v < n; v += kThreads, rank = ranks.Next(rank, rank_step)) {
       const int from = wl[v];
       const int size_from = size_of(from);
       const int g_from = wg[from * n + v];
       for (int c = 0; c < k; ++c) {
         if (c == from) continue;
         const int delta = MoveDelta(size_from, size_of(c), g_from, wg[c * n + v]);
-        if (delta < best_delta) {
+        if (delta < best_delta || (kShuffle && delta == best_delta && rank < best_v)) {
           best_delta = delta;
-          best_v = v;
+          best_v = kShuffle ? rank : v;
           best_from = from;
           best_to = c;
         }
@@ -84,7 +87,7 @@ __global__ void __launch_bounds__(kThreads)
     if (best == Key::kNone) break;
 
     const unsigned move = Key::Move(best);
-    const int v = Move::Vertex(move);
+    const int v = kShuffle ? ranks.Vertex(Move::Vertex(move)) : Move::Vertex(move);
     const int from = Move::From(move);
     const int to = Move::To(move);
     // Буфер parity все уже дочитали (прошли барьер): доводим его до размеров после этого хода.
