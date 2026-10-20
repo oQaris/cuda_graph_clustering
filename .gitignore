@@ -2,3 +2,4 @@ bin/
 results/*.json
 obj/
 data/real/
+__pycache__/
