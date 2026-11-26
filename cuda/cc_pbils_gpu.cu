@@ -77,9 +77,10 @@ int ResidentBlocks(const void* kernel, size_t state_bytes, const PbilsParams& pa
   return (int)std::min({all, wanted, (long long)params.population});
 }
 
-// Статическая разделяемая память общих ядер спуска сверх состояния особи: размеры кластеров, минимумы варпов, пачка,
-// журнал и блокировки поиска переменной глубины.
-constexpr size_t kStaticShared = 8 << 10;
+// Статическая разделяемая память общих ядер спуска сверх состояния особи: размеры кластеров, минимумы варпов, пачка;
+// с поиском переменной глубины — ещё журнал цепочки и блокировки вершин.
+constexpr size_t kStaticShared = 1 << 10;
+constexpr size_t kStaticSharedDeep = 8 << 10;
 
 template <typename GainT>
 Plan PlanDescent(int n, int k, const PbilsParams& params, const Device& device) {
@@ -90,9 +91,10 @@ Plan PlanDescent(int n, int k, const PbilsParams& params, const Device& device) 
   plan.threads = tuning::GenericThreadsFor<GainT>(n, k, params.population);
 
   const size_t shared_bytes = sizeof(GainT) * (size_t)k * n + (size_t)n;
-  const bool fits_shared = !kWide && shared_bytes + kStaticShared <= (size_t)device.shared_limit;
+  const size_t static_shared = params.ls_depth > 0 ? kStaticSharedDeep : kStaticShared;
+  const bool fits_shared = !kWide && shared_bytes + static_shared <= (size_t)device.shared_limit;
   if (choice == PbilsParams::kLocalSearchShared && !fits_shared) {
-    throw std::runtime_error("state needs " + std::to_string(shared_bytes + kStaticShared) +
+    throw std::runtime_error("state needs " + std::to_string(shared_bytes + static_shared) +
                              " bytes of shared memory, device allows " + std::to_string(device.shared_limit));
   }
   // Правила спуска есть только у ядер узкого пути; CPU тоже применяет их только до kNarrowVertices.
