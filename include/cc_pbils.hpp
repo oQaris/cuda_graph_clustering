@@ -39,7 +39,7 @@ struct PbilsParams {
 
   int k = 2;  // верхняя граница числа кластеров (нестрого)
   int population = 128;
-  int tournament = 5;
+  int tournament = 2;  // с GWW отбор и так сильный, турнир 5 сужает популяцию (docs/hypotheses.md, H2)
   int iterations = 100;
   int early_stop = 6;
   double perturbation = 0.4;  // вероятность перемаркировки вершины
