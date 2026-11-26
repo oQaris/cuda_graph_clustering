@@ -2,4 +2,6 @@ bin/
 results/*.json
 obj/
 data/real/
+data/Tags_*.json
+data/compare/
 __pycache__/
