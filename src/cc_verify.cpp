@@ -399,8 +399,8 @@ void TestGoWithTheWinners() {
 }
 
 // 12. Правила спуска. Из ходов с наименьшей Δ BestMove берёт вершину с меньшим рангом, затем меньший кластер; спуск
-//     с перестановкой и пачками, вместе и порознь, кончается в локальном оптимуме с точной f; ранги — перестановка,
-//     и обратная к ней верна.
+//     с перестановкой, пачками и поиском переменной глубины, вместе и порознь, кончается в локальном оптимуме с точной
+//     f; ранги — перестановка, и обратная к ней верна.
 void TestDescentRules() {
   std::printf("descent rules: shuffled ties, batches\n");
   uint64_t rng = 4040;
@@ -429,19 +429,23 @@ void TestDescentRules() {
       CheckEq(state.BestMove(v, to, &ranks), want, "best delta with ranks, " + what);
       Check(v == want_v && to == want_to, "best move with ranks, " + what);
 
-      for (const bool shuffle : {false, true}) {
-        for (const bool batch : {false, true}) {
-          cc::DescentRules rules;
-          rules.ranks = shuffle ? &ranks : nullptr;
-          rules.batch = batch;
-          rules.batch_min = cc::BatchMinPermille(0.5);
-          cc::State descended = state;
-          long long moves = 0;
-          cc::LocalSearch(graph, descended, &moves, rules);
-          const std::string how = what + " shuffle=" + std::to_string(shuffle) + " batch=" + std::to_string(batch);
-          Check(descended.f < state.f || (moves == 0 && descended.f == state.f), "f decreased, " + how);
-          CheckEq(descended.f, cc::ObjectiveDirect(graph, descended.labels), "f exact, " + how);
-          Check(descended.BestMove(v, to) >= 0, "local optimum, " + how);
+      for (const int depth : {0, 20, 60}) {
+        for (const bool shuffle : {false, true}) {
+          for (const bool batch : {false, true}) {
+            cc::DescentRules rules;
+            rules.ranks = shuffle ? &ranks : nullptr;
+            rules.batch = batch;
+            rules.batch_min = cc::BatchMinPermille(0.5);
+            rules.depth = depth;
+            cc::State descended = state;
+            long long moves = 0;
+            cc::LocalSearch(graph, descended, &moves, rules);
+            const std::string how = what + " depth=" + std::to_string(depth) +
+                " shuffle=" + std::to_string(shuffle) + " batch=" + std::to_string(batch);
+            Check(descended.f < state.f || (moves == 0 && descended.f == state.f), "f decreased, " + how);
+            CheckEq(descended.f, cc::ObjectiveDirect(graph, descended.labels), "f exact, " + how);
+            Check(descended.BestMove(v, to) >= 0, "local optimum, " + how);
+          }
         }
       }
     }

@@ -93,12 +93,14 @@ inline Flag Original(PbilsParams& p) {
     p.gww = 0.0;
     p.tournament = 5;
     p.shuffle_ties = false;
+    p.ls_depth = 0;
     p.ls_batch = false;
     return true;
   };
   return {"--original", nullptr,
-          "PBILS оригинала: без GWW, турнир 5, наискорейший спуск одиночными ходами, ничьи по номеру вершины", apply,
-          nullptr};
+          "PBILS оригинала: без GWW, турнир 5, наискорейший спуск одиночными ходами без поиска переменной глубины,\n"
+          "ничьи по номеру вершины",
+          apply, nullptr};
 }
 
 inline Flag Switch(const char* name, const char* help, bool& field, bool on) {
@@ -176,6 +178,9 @@ inline std::vector<Section> Flags(Options& o) {
            Switch("--shuffle-ties", "ничьи в спуске по случайной перестановке вершин, своей у особи", p.shuffle_ties,
                   true),
            Switch("--no-shuffle-ties", "ничьи в спуске по номеру вершины", p.shuffle_ties, false),
+           Option("--ls-depth", "L",
+                  "поиск переменной глубины из локального оптимума: до L ходов, откат, если не окупились; 0 отключает",
+                  p.ls_depth),
            Switch("--ls-batch", "спуск пачками несмежных ходов", p.ls_batch, true),
            Switch("--no-ls-batch", "спуск одиночными ходами", p.ls_batch, false),
            Option("--ls-batch-min", "Q", "в пачку — ходы с Δ не хуже доли Q лучшего хода раунда", p.ls_batch_min),
@@ -336,11 +341,11 @@ inline int Main(int argc, char** argv, const char* backend, SolverFn solve, Solv
     std::printf("algorithm    PBILS  k=%d  pop=%d  tournament=%d  iters=%d  early-stop=%d  perturb=%.2f  gww=%.2f\n",
                 p.k, p.population, p.tournament, p.iterations, p.early_stop, p.perturbation, p.gww);
     const bool rules = graph.Size() <= (unsigned)kNarrowVertices;  // правила спуска есть только на узком пути
-    std::printf("descent      ties=%s  batch=%s\n", rules && p.shuffle_ties ? "shuffled" : "by vertex",
-                rules && p.ls_batch ? ShowValue(p.ls_batch_min).c_str() : "off");
+    std::printf("descent      ties=%s  batch=%s  depth=%d\n", rules && p.shuffle_ties ? "shuffled" : "by vertex",
+                rules && p.ls_batch ? ShowValue(p.ls_batch_min).c_str() : "off", rules ? p.ls_depth : 0);
   } else {
     std::printf("algorithm    %s  k=%d  batch=%d\n", AlgorithmName(options.algorithm), p.k, p.population);
-    std::printf("descent      ties=by vertex  batch=off\n");  // CSW — наискорейший спуск оригинала
+    std::printf("descent      ties=by vertex  batch=off  depth=0\n");  // CSW — наискорейший спуск оригинала
   }
   // Реально используемое число потоков: --threads 0 — по числу ядер, и больше потока на особь не берётся.
   if (!std::strcmp(backend, "cpu")) std::printf("threads      %d\n", ResolveThreads(p));

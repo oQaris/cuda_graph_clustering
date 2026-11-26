@@ -56,6 +56,7 @@ struct Plan {
   bool shuffle = false;         // ничьи по перестановке вершин, только узкий путь
   bool batch = false;           // спуск пачками, только узкий путь
   int batch_min = 0;            // порог пачки в тысячных, см. BatchAccepts
+  int depth = 0;                // длина цепочки поиска переменной глубины, только общее ядро узкого пути
 
   bool K2() const { return descent == Descent::kK2Registers || descent == Descent::kK2Wide; }
 };
@@ -76,8 +77,9 @@ int ResidentBlocks(const void* kernel, size_t state_bytes, const PbilsParams& pa
   return (int)std::min({all, wanted, (long long)params.population});
 }
 
-// Статическая разделяемая память общих ядер спуска сверх состояния особи: размеры кластеров, минимумы варпов, пачка.
-constexpr size_t kStaticShared = 1 << 10;
+// Статическая разделяемая память общих ядер спуска сверх состояния особи: размеры кластеров, минимумы варпов, пачка,
+// журнал и блокировки поиска переменной глубины.
+constexpr size_t kStaticShared = 8 << 10;
 
 template <typename GainT>
 Plan PlanDescent(int n, int k, const PbilsParams& params, const Device& device) {
@@ -98,14 +100,15 @@ Plan PlanDescent(int n, int k, const PbilsParams& params, const Device& device) 
   plan.shuffle = !kWide && params.shuffle_ties;
   plan.batch = !kWide && params.ls_batch;
   plan.batch_min = BatchMinPermille(params.ls_batch_min);
+  plan.depth = kWide ? 0 : params.ls_depth;
   if (plan.batch) plan.threads = kBatchThreads;
   // Явный выбор shared или global оставляет общее ядро, чтобы с ним можно было сравнить специальные.
   const bool special = kWide ? choice != PbilsParams::kLocalSearchGlobal : choice == PbilsParams::kLocalSearchAuto;
-  if (special && k == 2 && !kWide) {
+  if (special && k == 2 && !kWide && plan.depth == 0) {  // поиска переменной глубины у ядер k = 2 нет
     plan.descent = Descent::kK2Registers;
     plan.threads = plan.batch ? tuning::K2BatchThreadsFor(n) : tuning::K2ThreadsFor(n, params.population);
     plan.vertices_per_thread = tuning::K2VerticesPerThreadFor(n, plan.threads);
-  } else if (special && k == 2) {
+  } else if (special && k == 2 && kWide) {
     plan.descent = Descent::kK2Wide;
     plan.blocks = ResidentBlocks((const void*)KernelLocalSearch2Wide<kWideThreads>, n * sizeof(int), params,
                                  tuning::kL2ShareK2, device);
@@ -146,6 +149,19 @@ std::string Mebibytes(size_t bytes) { return std::to_string(CeilDiv(bytes, 1 << 
 template <typename Kernel>
 void AllowDynamicShared(Kernel* kernel, size_t bytes) {
   CC_CUDA_CHECK(cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, (int)bytes));
+}
+
+// Разделяемая память общих ядер узкого пути: пачки и, если есть поиск переменной глубины, ядро одиночных ходов с ним.
+template <bool kShuffle>
+void AllowSharedDescent(const Plan& plan) {
+  if (plan.batch) AllowDynamicShared(KernelLocalSearchBatch<true, Gain, kShuffle>, plan.shared_bytes);
+  if (plan.batch && plan.depth == 0) return;
+  WithFlag(plan.depth > 0, [&](auto deep) {
+    WithConstant(plan.threads, tuning::GenericThreads<Gain>{}, [&](auto threads) {
+      AllowDynamicShared(KernelLocalSearch<true, decltype(threads)::value, Gain, kShuffle, decltype(deep)::value>,
+                         plan.shared_bytes);
+    });
+  });
 }
 
 // Популяция на устройстве: метки, G, размеры кластеров и f всех особей подряд. Ядрам поля передаются по отдельности, а
@@ -257,16 +273,7 @@ struct Run {
     }
     if constexpr (std::is_same_v<GainT, Gain>) {
       if (plan.descent != Descent::kShared) return;
-      WithFlag(plan.shuffle, [&](auto shuffle) {
-        if (plan.batch) {
-          AllowDynamicShared(KernelLocalSearchBatch<true, Gain, decltype(shuffle)::value>, plan.shared_bytes);
-          return;
-        }
-        WithConstant(plan.threads, tuning::GenericThreads<Gain>{}, [&](auto threads) {
-          AllowDynamicShared(KernelLocalSearch<true, decltype(threads)::value, Gain, decltype(shuffle)::value>,
-                             plan.shared_bytes);
-        });
-      });
+      WithFlag(plan.shuffle, [&](auto shuffle) { AllowSharedDescent<decltype(shuffle)::value>(plan); });
     }
   }
 };
@@ -299,11 +306,12 @@ void Select(Run<GainT>& run, int tournament, uint64_t stream, int iteration) {
 
 // Запуски — в отдельных функциях, а не в лямбдах: nvcc не всегда порождает заглушку ядра, запущенного из обобщённой
 // лямбды. ties — сид перестановок вершин этой итерации.
-template <bool kShared, int kThreads, bool kShuffle, typename GainT>
+template <bool kShared, int kThreads, bool kShuffle, bool kVariableDepth, typename GainT>
 void LaunchGeneric(const Run<GainT>& run, uint64_t ties) {
   const Population<GainT>& p = run.pop;
-  KernelLocalSearch<kShared, kThreads, GainT, kShuffle><<<run.population, kThreads, run.plan.shared_bytes>>>(
-      run.bits, run.words, p.n, p.k, p.labels, p.g, p.sizes, p.f, run.moves, ties);
+  KernelLocalSearch<kShared, kThreads, GainT, kShuffle, kVariableDepth>
+      <<<run.population, kThreads, run.plan.shared_bytes>>>(run.bits, run.words, p.n, p.k, p.labels, p.g, p.sizes,
+                                                             p.f, run.moves, ties, run.plan.depth);
 }
 
 template <bool kShared, bool kShuffle, typename GainT>
@@ -327,18 +335,25 @@ void LaunchK2Batch(const Run<Gain>& run, uint64_t ties) {
       run.bits, run.words, p.n, p.labels, p.g, p.sizes, p.f, run.moves, run.plan.batch_min, ties);
 }
 
+// Общие ядра узкого пути: пачки до оптимума, затем, если есть поиск переменной глубины, ядро одиночных ходов с ним.
+template <bool kShared, bool kShuffle>
+void DescendRules(const Run<Gain>& run, uint64_t ties) {
+  if (run.plan.batch) LaunchBatch<kShared, kShuffle>(run, ties);
+  if (run.plan.batch && run.plan.depth == 0) return;
+  WithFlag(run.plan.depth > 0, [&](auto deep) {
+    WithConstant(run.plan.threads, tuning::GenericThreads<Gain>{}, [&](auto threads) {
+      LaunchGeneric<kShared, decltype(threads)::value, kShuffle, decltype(deep)::value>(run, ties);
+    });
+  });
+}
+
 template <bool kShared, typename GainT>
 void DescendGeneric(const Run<GainT>& run, uint64_t ties) {
   if constexpr (std::is_same_v<GainT, WideGain>) {  // у широкого пути правил спуска нет
     WithConstant(run.plan.threads, tuning::GenericThreads<GainT>{},
-                 [&](auto threads) { LaunchGeneric<kShared, decltype(threads)::value, false>(run, ties); });
+                 [&](auto threads) { LaunchGeneric<kShared, decltype(threads)::value, false, false>(run, ties); });
   } else {
-    WithFlag(run.plan.shuffle, [&](auto shuffle) {
-      if (run.plan.batch) return LaunchBatch<kShared, decltype(shuffle)::value>(run, ties);
-      WithConstant(run.plan.threads, tuning::GenericThreads<GainT>{}, [&](auto threads) {
-        LaunchGeneric<kShared, decltype(threads)::value, decltype(shuffle)::value>(run, ties);
-      });
-    });
+    WithFlag(run.plan.shuffle, [&](auto shuffle) { DescendRules<kShared, decltype(shuffle)::value>(run, ties); });
   }
 }
 
@@ -471,6 +486,7 @@ PbilsResult SolveNeighborhood(const Graph& graph, const PbilsParams& params, boo
   batch.gww = 0.0;
   batch.shuffle_ties = false;  // CSW — наискорейший спуск одиночными ходами с ничьими по номеру вершины
   batch.ls_batch = false;
+  batch.ls_depth = 0;
   Run<GainT> run(graph, batch, false);
   const int capacity = batch.population;
   PbilsResult result;
@@ -527,9 +543,9 @@ PbilsResult SolveGpu(const Graph& graph, const PbilsParams& params) {
   // --ls-kernel wide включает широкий путь и на малом графе, чтобы оба пути можно было сравнить на одном инстансе.
   const bool wide = n > gpu::kMaxVerticesNarrow || params.ls_kernel == PbilsParams::kLocalSearchWide;
   // У широкого пути нет правил спуска, а CPU на таком графе их применяет: траектории разошлись бы.
-  if (wide && n <= kNarrowVertices && (params.shuffle_ties || params.ls_batch)) {
+  if (wide && n <= kNarrowVertices && (params.shuffle_ties || params.ls_batch || params.ls_depth > 0)) {
     throw std::runtime_error("--ls-kernel wide has no descent rules: "
-                             "add --original or --no-shuffle-ties --no-ls-batch");
+                             "add --original or --no-shuffle-ties --no-ls-batch --ls-depth 0");
   }
   return wide ? gpu::Solve<gpu::WideGain>(graph, params) : gpu::Solve<gpu::Gain>(graph, params);
 }

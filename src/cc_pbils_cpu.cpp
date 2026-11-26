@@ -1,6 +1,7 @@
 #include <algorithm>
 #include <array>
 #include <stdexcept>
+#include <utility>
 #include <vector>
 
 #include "cc_math.hpp"
@@ -182,6 +183,29 @@ int BatchRound(const Graph& graph, State& s, const DescentRules& rules) {
   return count;
 }
 
+// Лучший ход цепочки поиска переменной глубины: по незаблокированным вершинам, в том числе ухудшающий; ничьи — как в
+// BestMove. v = -1, если ходить некому.
+int ChainMove(const State& s, const VertexRanks* ranks, const std::vector<char>& locked, int& out_v, int& out_to) {
+  int best = 0;
+  int best_rank = 0;
+  out_v = -1;
+  for (int v = 0; v < s.n; ++v) {
+    if (locked[v]) continue;
+    const int rank = ranks ? ranks->Rank(v) : v;
+    for (int to = 0; to < s.k; ++to) {
+      if (to == s.labels[v]) continue;
+      const int delta = s.Delta(v, to);
+      if (out_v < 0 || delta < best || (delta == best && rank < best_rank)) {
+        best = delta;
+        best_rank = rank;
+        out_v = v;
+        out_to = to;
+      }
+    }
+  }
+  return best;
+}
+
 }  // namespace
 
 long long LocalSearch(const Graph& graph, State& state, long long* accepted_moves, const DescentRules& rules) {
@@ -189,10 +213,31 @@ long long LocalSearch(const Graph& graph, State& state, long long* accepted_move
   if (rules.batch) {
     // Лучший ход раунда принимается всегда, так что пустой раунд означает локальный оптимум.
     for (int m = BatchRound(graph, state, rules); m > 0; m = BatchRound(graph, state, rules)) applied += m;
-  } else {
-    int v = -1;
-    int to = -1;
+  }
+  // Наискорейший спуск, из его оптимума — поиск переменной глубины (гипотеза H5), как проход Кернигана–Лина: цепочка до
+  // depth лучших ходов по вершинам, ещё не ходившим в ней, даже ухудшающих. Как только сумма Δ цепочки < 0, ходы
+  // остаются и спуск продолжается, иначе все откатываются.
+  std::vector<char> locked(rules.depth > 0 ? state.n : 0, 0);
+  int v = -1;
+  int to = -1;
+  while (true) {
     for (; state.BestMove(v, to, rules.ranks) < 0; ++applied) state.ApplyMove(graph, v, to);
+    if (rules.depth == 0) break;
+    std::vector<std::pair<int, int>> chain;  // вершина и её прежний кластер
+    int sum = 0;
+    while ((int)chain.size() < rules.depth && sum >= 0) {
+      const int delta = ChainMove(state, rules.ranks, locked, v, to);
+      if (v < 0) break;
+      chain.emplace_back(v, state.labels[v]);
+      state.ApplyMove(graph, v, to);
+      locked[v] = 1;
+      sum += delta;
+      ++applied;
+    }
+    for (const auto& [u, from] : chain) locked[u] = 0;
+    if (sum < 0) continue;  // цепочка окупилась
+    for (auto it = chain.rbegin(); it != chain.rend(); ++it, ++applied) state.ApplyMove(graph, it->first, it->second);
+    break;
   }
   if (accepted_moves) *accepted_moves += applied;
   return state.f;
@@ -228,6 +273,7 @@ void CheckParams(const PbilsParams& params) {
   if (params.k < 1) throw std::runtime_error("k must be >= 1");
   if (params.population < 1) throw std::runtime_error("population must be >= 1");
   if (params.gww < 0.0 || params.gww > kMaxGwwShare) throw std::runtime_error("gww must be in [0, 0.5]");
+  if (params.ls_depth < 0 || params.ls_depth > kMaxDepth) throw std::runtime_error("ls-depth must be in [0, 256]");
   if (params.ls_batch_min < 0.0 || params.ls_batch_min > 1.0) {
     throw std::runtime_error("ls-batch-min must be in [0, 1]");
   }
@@ -280,6 +326,7 @@ PbilsResult SolveCpu(const Graph& graph, const PbilsParams& params) {
       DescentRules rules;
       rules.batch = narrow && params.ls_batch;
       rules.batch_min = BatchMinPermille(params.ls_batch_min);
+      rules.depth = narrow ? params.ls_depth : 0;
       VertexRanks ranks;
       if (shuffle) {
         ranks = SlotRanks(TieSeed(params.seed, iteration), slot, n);

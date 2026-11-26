@@ -56,7 +56,7 @@ void Compare(const cc::Graph& graph, int batch, int kernel) {
   }
 }
 
-cc::PbilsParams Pbils(int k, bool shuffle, bool batch, int population = 48, int iterations = 6) {
+cc::PbilsParams Pbils(int k, bool shuffle, bool batch, int depth = 0, int population = 48, int iterations = 6) {
   cc::PbilsParams params;
   params.k = k;
   params.population = population;
@@ -64,6 +64,7 @@ cc::PbilsParams Pbils(int k, bool shuffle, bool batch, int population = 48, int 
   params.early_stop = iterations;
   params.shuffle_ties = shuffle;
   params.ls_batch = batch;
+  params.ls_depth = depth;
   params.threads = 0;
   return params;
 }
@@ -75,7 +76,8 @@ void ComparePbils(const cc::Graph& graph, cc::PbilsParams params, std::initializ
     const cc::PbilsResult gpu = cc::SolveGpu(graph, params);
     const std::string context = "PBILS n=" + std::to_string(graph.Size()) + " k=" + std::to_string(params.k) +
                                 " kernel=" + std::to_string(kernel) +
-                                " shuffle=" + std::to_string(params.shuffle_ties) + " batch=" +
+                                " shuffle=" + std::to_string(params.shuffle_ties) +
+                                " depth=" + std::to_string(params.ls_depth) + " batch=" +
                                 std::to_string(params.ls_batch) + "/" + std::to_string(params.ls_batch_min);
     Check(gpu.objective == cpu.objective, context + " objective");
     Check(gpu.labels == cpu.labels, context + " labels");
@@ -95,11 +97,15 @@ void TestPbilsTrajectories() {
       for (bool shuffle : {false, true}) {
         for (bool batch : {false, true}) ComparePbils(graph, Pbils(k, shuffle, batch), narrow);
       }
+      if (n <= 1500) {  // поиск переменной глубины есть только у общих ядер, так что k = 2 с ним идёт общими
+        for (bool batch : {false, true}) ComparePbils(graph, Pbils(k, true, batch, 20), narrow);
+        ComparePbils(graph, Pbils(k, false, true, 60), narrow);
+      }
     }
   }
   // Крошечные графы, порог пачки 0 и 1, k у предела ядер, 16 вершин на поток у ядер k = 2.
   for (unsigned n : {1u, 2u, 31u, 33u}) {
-    for (int k : {2, 3}) ComparePbils(cc::Graph::ErdosRenyi(n, 0.5, n), Pbils(k, true, true), narrow);
+    for (int k : {2, 3}) ComparePbils(cc::Graph::ErdosRenyi(n, 0.5, n), Pbils(k, true, true, 20), narrow);
   }
   for (double share : {0.0, 1.0}) {
     cc::PbilsParams params = Pbils(3, true, true);
@@ -109,7 +115,7 @@ void TestPbilsTrajectories() {
   ComparePbils(cc::Graph::ErdosRenyi(300, 0.3, 23), Pbils(60, true, true), narrow);
   const auto large = cc::Graph::ErdosRenyi(13000, 0.02, 25);
   for (bool batch : {false, true}) {
-    ComparePbils(large, Pbils(2, true, batch, 16, 3), {cc::PbilsParams::kLocalSearchAuto});
+    ComparePbils(large, Pbils(2, true, batch, 0, 16, 3), {cc::PbilsParams::kLocalSearchAuto});
   }
   // Широкий путь на малом графе — только без правил спуска: у его ядер их нет, с правилами решатель отказывается.
   const auto small = cc::Graph::ErdosRenyi(1500, 0.3, 27);
