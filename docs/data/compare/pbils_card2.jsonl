@@ -1,0 +1,1 @@
+{"instance": "ogbn_arxiv", "family": "real", "k": 3, "card": 2, "flags": ["--gww", "0.1", "--shuffle-ties", "--no-ls-batch", "--tournament", "2"], "runs": [{"f": 4778398504, "iters": 66, "seconds": 1479.938}], "f_mean": 4778398504.0, "f_min": 4778398504, "f_max": 4778398504, "seconds_mean": 1479.938, "iters_mean": 66.0, "host": "jupyter", "stamp": "2026-11-20T13:08:08Z"}

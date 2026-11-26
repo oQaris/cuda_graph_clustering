@@ -1,0 +1,66 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{cmap}  % русский текст копируется из PDF и ищется в нём
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs,longtable,array,multirow}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage[hidelinks]{hyperref}
+
+% теоремы из чужих работ: источник после номера без круглых скобок, «Теорема 2 [6, теорема 3].»
+\newtheoremstyle{cited}{\topsep}{\topsep}{\itshape}{}{\bfseries}{.}{ }{\thmname{#1}\thmnumber{ #2}\thmnote{ \mdseries#3}}
+\theoremstyle{cited}
+\newtheorem{theorem}{Теорема}
+\theoremstyle{plain}
+\newtheorem{lemma}{Лемма}
+\newtheorem{proposition}{Утверждение}
+\newtheorem{corollary}{Следствие}
+\theoremstyle{definition}
+\newtheorem{remark}{Замечание}
+
+\newcommand{\CE}{\mathrm{CE}_{\le k}}
+\newcommand{\Mk}{\mathcal{M}_{\le k}}
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\Nik}{\mathrm{N}^1_k}
+\newcommand{\OPTlp}{\OPT_{\mathrm{LP}}}
+\newcommand{\OPTlpp}{\OPT_{\mathrm{LP+}}}
+% алгоритм в оформлении [IIM19]: заголовок, вход, выход, пронумерованные шаги (окружение algsteps)
+\newcounter{algo}
+% алгоритм не разрывается между страницами: всё тело в minipage
+\newenvironment{algo}[1]{\par\medskip\noindent\begin{minipage}{\linewidth}\refstepcounter{algo}%
+  \rule{\linewidth}{0.6pt}\par\noindent\textbf{Алгоритм~\thealgo.} #1\par\vspace{-3pt}\noindent
+  \rule{\linewidth}{0.4pt}\par\setlength{\parskip}{1pt}}{\par\vspace{-2pt}\noindent\rule{\linewidth}{0.6pt}%
+  \end{minipage}\par\medskip}
+\newcommand{\algin}[1]{\noindent\textit{Вход:} #1\par}
+\newcommand{\algout}[1]{\noindent\textit{Выход:} #1\par}
+\newenvironment{algsteps}{\begin{enumerate}[label=\arabic*:,leftmargin=2.2em,nosep]}{\end{enumerate}}
+% тело таблицы подставляется примитивом: после \input внутри tabular ломается \bottomrule
+\makeatletter\newcommand{\tabin}[1]{\@@input #1 }\makeatother
+\input{tables/numbers}  % числа из данных, docs/compare/tables.py
+
+\title{Популяционный локальный поиск, нижние оценки и приближённые алгоритмы в~задаче кластеризации вершин графа}
+\author{С.\,А.~Романов, А.\,В.~Моршинин, П.\,А.~Борисовский\\[2pt]
+\small Омский филиал Института математики им.~С.\,Л.~Соболева СО РАН}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
+\input{sections/intro}
+\input{sections/problem}
+\input{sections/bounds}
+\input{sections/algorithms}
+\input{sections/experiment}
+\clearpage
+\input{sections/conclusion}
+
+\input{sections/references}
+
+\end{document}
