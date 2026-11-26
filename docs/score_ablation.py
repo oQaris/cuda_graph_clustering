@@ -2,8 +2,9 @@
 #   python docs/score_ablation.py                      замер недостающего и отчёт
 #   python docs/score_ablation.py --report             только отчёт
 #   python docs/score_ablation.py --early-stop=E[,E…]  то же при останове после E итераций без рекорда
-# Каждое правило добавляется к PBILS оригинала (--original) и сравнивается с ним. S, инстансы и сиды — как в
-# docs/ab_test.py --score, полная стадия.
+# Каждое правило проверяется дважды: добавленным к PBILS оригинала (--original) и убранным из набора всех правил. S,
+# инстансы и сиды — как в docs/ab_test.py --score, полная стадия. Данные сняты 2026-10-20; тогда при k = 2 любое правило
+# спуска переводило спуск с регистрового ядра k = 2 на общее, теперь так делает только поиск переменной глубины.
 # Без --early-stop — останов по умолчанию (E = 6). С ним каждый вариант идёт один раз при наибольшем E с лимитом
 # времени LIMIT и --verbose, а итог при меньших E берётся из траектории: ранний останов её не меняет, только обрывает
 # (как в docs/long_runs.py).
@@ -24,8 +25,14 @@ FIELDS = ['instance', 'graph', 'n', 'm', 'k', 'variant', 'seed', 'f', 'iters', '
 EPS_COARSE = 1e-3  # если выводы при нём те же, неточность f* на них не влияет
 LIMIT = 120  # с, потолок прогона при --early-stop; если обе стороны пары упёрлись в него, это равное время
 ORIGINAL = ['--original']
-RULES = {'gww': ['--gww', '0.1'], 'ties': ['--shuffle-ties'], 'batch': ['--ls-batch']}
-VARIANTS = {'original': ORIGINAL, **{'+' + rule: ORIGINAL + flags for rule, flags in RULES.items()}}
+ALL_RULES = ['--gww', '0.1', '--tournament', '2', '--ls-depth', '20', '--shuffle-ties', '--ls-batch']
+RULES = {'gww': (['--gww', '0.1'], ['--gww', '0']), 't2': (['--tournament', '2'], ['--tournament', '5']),
+         'depth': (['--ls-depth', '20'], ['--ls-depth', '0']), 'ties': (['--shuffle-ties'], ['--no-shuffle-ties']),
+         'batch': (['--ls-batch'], ['--no-ls-batch'])}
+VARIANTS = {'original': ORIGINAL, 'new': ALL_RULES}
+for rule, (on, off) in RULES.items():
+    VARIANTS['+' + rule] = ORIGINAL + on
+    VARIANTS['new-' + rule] = ALL_RULES + off
 
 
 def path(stall):
@@ -98,14 +105,21 @@ def report(stall, eps, top=None):
               ''.join(f'; {name} {capped.count(name)}' for name in names if name in capped))
     print(f'{"сравнение":24s} {"S":>6s} {"кач.":>6s} {"время":>6s} {"W:L":>7s} {"p":>8s} {"p Holm":>8s}  ' +
           ' '.join(f'{name.split()[0][:7]:>7s}' for name in names))
+    tests = [test for rule in RULES for test in ((f'original +{rule}', '+' + rule, 'original'),
+                                                 (f'new против new-{rule}', 'new', 'new-' + rule))]
     lines = []
-    for rule in RULES:
-        pairs = score_pairs(runs, '+' + rule, 'original', eps)
+    for label, variant, base in tests + [('new против original', 'new', 'original')]:
+        pairs = score_pairs(runs, variant, base, eps)
+        if not pairs:
+            continue
         s = {key: q + t for key, (q, t) in pairs.items()}
         per = [statistics.mean([v for key, v in s.items() if key[0] == name] or [float('nan')]) for name in names]
-        lines.append((f'original +{rule}', s, statistics.mean(q for q, _ in pairs.values()),
+        lines.append((label, s, statistics.mean(q for q, _ in pairs.values()),
                       statistics.mean(t for _, t in pairs.values()), per, wilcoxon(list(s.values())).pvalue))
-    for (label, s, q, t, per, p), p_holm in zip(lines, holm([line[-1] for line in lines])):
+    # Поправка Холма — на сравнения правил; итоговое «new против original» идёт со своим p.
+    rules = [line for line in lines if line[0] != 'new против original']
+    adjusted = holm([line[-1] for line in rules]) + [line[-1] for line in lines[len(rules):]]
+    for (label, s, q, t, per, p), p_holm in zip(lines, adjusted):
         wins = f'{sum(v < 0 for v in s.values())}:{sum(v > 0 for v in s.values())}'
         mean = statistics.mean(s.values())
         print(f'{label:24s} {mean:+6.2f} {q:+6.2f} {t:+6.2f} {wins:>7s} {p:8.1e} {p_holm:8.1e}  ' +

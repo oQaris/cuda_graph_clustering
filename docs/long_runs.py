@@ -1,5 +1,5 @@
-# Длинные прогоны: находит ли PBILS оригинала со временем решение лучше, чем он же с GWW (docs/hypotheses.md).
-# Готовые прогоны пропускаются.
+# Длинные прогоны: сходится ли алгоритм до улучшений (docs/hypotheses.md) или PBILS оригинала со временем к лучшему
+# решению, чем новый. Готовые прогоны пропускаются.
 #   python docs/long_runs.py
 # Прогон — отдельный процесс bin/cc_gpu с --time-limit и --verbose, рекорд печатается после каждой итерации. Ранний
 # останов траекторию не меняет, только обрывает её, поэтому из одного длинного прогона берётся и рекорд к любому
@@ -18,7 +18,9 @@ EDGES = os.path.join(ROOT, 'data', 'real', 'graphs', '{}.edges')
 CURVES = os.path.join(ROOT, 'docs', 'data', 'long_curves.csv')
 STOPS = os.path.join(ROOT, 'docs', 'data', 'long_stop.csv')
 
-VARIANTS = {'original': ['--original'], 'journal': ['--original', '--gww', '0.1']}
+# new — набор правил, ставший умолчанием: явно, чтобы данные воспроизводились при любых умолчаниях
+NEW = ['--gww', '0.1', '--tournament', '2', '--ls-depth', '20', '--shuffle-ties', '--ls-batch', '--ls-batch-min', '0.5']
+VARIANTS = {'original': ['--original'], 'journal': ['--original', '--gww', '0.1'], 'new': NEW}
 GNP = ['--density', '0.33', '--graph-seed', '7']
 # (инстанс, флаги графа, k, лимит, с): лимит в 15–30 раз больше, чем у подробной проверки docs/ab_test.py
 INSTANCES = [('gnp3000 k3', ['--n', '3000'] + GNP, 3, 30), ('gnp3000 k5', ['--n', '3000'] + GNP, 5, 30),

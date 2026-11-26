@@ -56,7 +56,7 @@ def append(path, fields, rows):
 
 
 def solve(instance, k, pop, share, runs, extra):
-    # --original: замер шёл до правил спуска, GWW задаётся поверх
+    # --original: замер шёл до турнира 2 и новых правил спуска, GWW задаётся поверх
     cmd = [GPU] + instance + ['--k', str(k), '--pop', str(pop), '--original', '--gww', share, '--seed', '1',
                               '--runs', str(runs), '--verbose', '--no-verify'] + extra
     out = subprocess.run(cmd, capture_output=True, text=True).stdout

@@ -342,8 +342,9 @@ gww_panels([c for c in gww_configs if c[0] != "random"], "gww_real.png",
 
 # --------------------------------------------------------------------------- длинные прогоны
 # Рекорд к моменту t — медиана по сидам отставания от лучшего решения, найденного на этом графе любым длинным прогоном.
-# Цвета — те же сущности: оригинал оранжевый, оригинал + GWW бирюзовый.
-LONG_VARIANTS = [("original", "PBILS оригинала", ORANGE, "--"), ("journal", "оригинал + GWW 0,1", AQUA, "-")]
+# Цвета — те же сущности: оригинал оранжевый, новый синий, промежуточный вариант (оригинал + GWW) бирюзовый.
+LONG_VARIANTS = [("original", "PBILS оригинала", ORANGE, "--"), ("journal", "оригинал + GWW 0,1", AQUA, "-"),
+                 ("new", "новый (по умолчанию)", BLUE, "-")]
 long_runs = defaultdict(list)
 for r in csv.DictReader(open(f"{DATA}/long_curves.csv")):
     long_runs[(r["instance"], r["variant"], r["seed"])].append((float(r["t"]), int(r["record"])))
