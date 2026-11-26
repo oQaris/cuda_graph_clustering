@@ -47,7 +47,7 @@ struct PbilsParams {
   double gww = 0.1;           // доля популяции, заменяемая копиями лучших; 0 — PBILS бейзлайна
   bool shuffle_ties = true;   // ничьи в спуске по случайной перестановке вершин, своей у особи и итерации
   int ls_depth = 20;          // наибольшая длина цепочки поиска переменной глубины из оптимума, 0 — без него
-  bool ls_batch = true;       // спуск пачками несмежных ходов, по предложению от группы вершин
+  bool ls_batch = true;       // спуск составными ходами: пачки ходов несмежных вершин, по ходу от группы вершин
   double ls_batch_min = 0.5;  // в пачку — только ходы с Δ не хуже этой доли Δ лучшего хода раунда
   int threads = 1;            // только CPU: сколько особей популяции считать сразу
   uint64_t seed = 1;
@@ -126,14 +126,15 @@ struct State {
 // поэтому и CPU применяет их только до этого размера.
 constexpr int kNarrowVertices = 32767;
 
-// Спуск пачками: группа вершины v — (v mod kBatchGroups * kBatchGroupSize) / kBatchGroupSize, как варп на GPU.
+// Спуск составными ходами (пачками): группа вершины v — (v mod kBatchGroups * kBatchGroupSize) / kBatchGroupSize, как
+// варп на GPU.
 constexpr int kBatchGroups = 16;
 constexpr int kBatchGroupSize = 32;
 
 // Правила спуска сверх наискорейшего, ход в ход как у ядер GPU.
 struct DescentRules {
   const VertexRanks* ranks = nullptr;  // ничьи по перестановке вершин; nullptr — по номеру
-  bool batch = false;                  // спуск пачками несмежных ходов вместо одиночных
+  bool batch = false;                  // спуск составными ходами (пачками несмежных) вместо одиночных
   int batch_min = 0;                   // порог пачки в тысячных, см. BatchAccepts
   int depth = 0;                       // наибольшая длина цепочки поиска переменной глубины, 0 — без него
 };

@@ -181,7 +181,7 @@ inline std::vector<Section> Flags(Options& o) {
            Option("--ls-depth", "L",
                   "поиск переменной глубины из локального оптимума: до L ходов, откат, если не окупились; 0 отключает",
                   p.ls_depth),
-           Switch("--ls-batch", "спуск пачками несмежных ходов", p.ls_batch, true),
+           Switch("--ls-batch", "спуск составными ходами: пачками ходов несмежных вершин", p.ls_batch, true),
            Switch("--no-ls-batch", "спуск одиночными ходами", p.ls_batch, false),
            Option("--ls-batch-min", "Q", "в пачку — ходы с Δ не хуже доли Q лучшего хода раунда", p.ls_batch_min),
            Option("--seed", "S", "сид поиска", p.seed),
