@@ -25,8 +25,21 @@ REAL_GROUPS = {
 }
 
 
+# Зашумлённые кластерные графы (docs/compare/planted.py): c посаженных кластеров, каждая пара меняется с
+# вероятностью q; k = c. Семейство — своё у каждой пары (c, q), чтобы остановка по лимиту на одном ряду не
+# снимала запуски на других.
+PLANTED_DIR = os.path.join(ROOT, 'data', 'compare', 'planted')
+PLANTED_SIZES = (40, 1000, 5000)
+PLANTED_CLUSTERS = (2, 3, 5)
+PLANTED_NOISE = (0.05, 0.1, 0.2, 0.3, 0.4)
+
+
 def gnp_name(n, p):
     return f'gnp_n{n}_p{p}'
+
+
+def planted_name(n, c, q):
+    return f'planted_n{n}_c{c}_q{q}'
 
 
 def instances():
@@ -41,4 +54,10 @@ def instances():
         for name in names:
             out.append({'name': name, 'family': 'real', 'group': group,
                         'path': os.path.join(REAL_DIR, name + '.edges'), 'flag': '--edges', 'ks': ks})
+    for c in PLANTED_CLUSTERS:
+        for q in PLANTED_NOISE:
+            for n in PLANTED_SIZES:
+                out.append({'name': planted_name(n, c, q), 'family': f'planted_c{c}_q{q}',
+                            'path': os.path.join(PLANTED_DIR, planted_name(n, c, q) + '.txt'), 'flag': '--graph',
+                            'ks': (c,), 'n': n, 'c': c, 'q': q})
     return out

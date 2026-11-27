@@ -22,10 +22,54 @@ $M^*\in\Mk(V)$, для которого $\rho(G,M^*)=\min_{M\in\Mk(V)}\rho(G,M)$
 
 \medskip
 Графы из $\Mk(V)$ будем называть решениями. Решение $M^*$ называется оптимальным, его значение $\rho(G,M^*)$
-называется оптимумом и обозначается через $\OPT$. Пару вершин, смежных ровно в одном из графов $G$ и $M$, будем называть изменённой
-в решении $M$. Число таких пар равно $\rho(G,M)$. Для решения $M=M(V_1,\dots,V_k)$ выполнено равенство
+называется оптимумом и обозначается через $\OPT$. Пару вершин, смежных ровно в одном из графов $G$ и $M$, будем
+называть изменённой в решении $M$. Число таких пар равно $\rho(G,M)$. Изменёнными являются рёбра графа $G$ между
+кластерами, которые нужно удалить, и пары несмежных в $G$ вершин внутри кластеров, которые нужно соединить ребром
+(рис.~\ref{fig:example}). Для решения $M=M(V_1,\dots,V_k)$ выполнено равенство
 \begin{equation}\label{eq:rho}
   \rho(G,M)=\sum_{i=1}^k\binom{|V_i|}{2}+m-2\sum_{i=1}^k e(V_i),
 \end{equation}
 так как внутри кластера $V_i$ несмежны в $G$ ровно $\binom{|V_i|}2-e(V_i)$ пар вершин, а между кластерами лежат
 $m-\sum_ie(V_i)$ рёбер графа $G$.
+
+\begin{figure}[htb]
+\centering
+\begin{tikzpicture}[
+  v/.style={circle,draw,fill=white,inner sep=0pt,minimum size=13pt,font=\footnotesize},
+  keep/.style={line width=0.6pt},
+  add/.style={line width=0.9pt,dash pattern=on 3pt off 2pt},
+  del/.style={line width=0.6pt},
+  cross/.style={cross out,draw,line width=0.9pt,minimum size=7pt,inner sep=0pt},
+  cl/.style={draw=black!60,fill=black!8,rounded corners=9pt,inner sep=6pt}]
+  \node[v] (1) at (0,1.4) {1};
+  \node[v] (2) at (1.4,1.4) {2};
+  \node[v] (3) at (1.4,0) {3};
+  \node[v] (4) at (0,0) {4};
+  \node[v] (5) at (3.1,2.1) {5};
+  \node[v] (6) at (4.5,2.1) {6};
+  \node[v] (7) at (3.8,1.0) {7};
+  \node[v] (8) at (3.1,-0.7) {8};
+  \node[v] (9) at (4.5,-0.7) {9};
+  \begin{scope}[on background layer]
+    \node[cl,fit=(1)(2)(3)(4),label=left:$V_1$] {};
+    \node[cl,fit=(5)(6)(7),label=right:$V_2$] {};
+    \node[cl,fit=(8)(9),label=right:$V_3$] {};
+  \end{scope}
+  \draw[keep] (1)--(2) (1)--(4) (3)--(4) (1)--(3) (2)--(4) (5)--(6) (6)--(7) (8)--(9);
+  \draw[add] (2)--(3) (5)--(7);
+  \draw[del] (2) -- node[cross]{} (5);
+  \draw[del] (3) -- node[cross]{} (8);
+  \draw[del] (7) -- node[cross]{} (9);
+  \begin{scope}[shift={(6.3,1.4)},font=\small]
+    \draw[keep] (0,0)--(0.9,0);
+    \node[right] at (1.0,0) {ребро $G$ внутри кластера};
+    \draw[add] (0,-0.7)--(0.9,-0.7);
+    \node[right] at (1.0,-0.7) {добавляемое ребро};
+    \draw[del] (0,-1.4)--(0.9,-1.4) node[cross,midway]{};
+    \node[right] at (1.0,-1.4) {удаляемое ребро};
+  \end{scope}
+\end{tikzpicture}
+\caption{Граф $G$ с $n=9$, $m=11$ и решение $M=M(V_1,V_2,V_3)$. Изменены пары $\{2,3\}$ и $\{5,7\}$ внутри кластеров и
+рёбра $\{2,5\}$, $\{3,8\}$, $\{7,9\}$ между кластерами, поэтому $\rho(G,M)=5$. Формула~\eqref{eq:rho} даёт то же
+значение: $(6+3+1)+11-2(5+2+1)=5$. При $k=3$ решение $M$ оптимально}\label{fig:example}
+\end{figure}

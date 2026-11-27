@@ -84,8 +84,22 @@ def run_json(cmd, env=None):
 # ---------- режимы ----------
 
 def mode_gen(args):
+    planted_path = os.path.join(RESULTS, 'planted.jsonl')
+    planted_done = {r['instance'] for r in load(planted_path)}
     for inst in selected(args):
-        if inst['family'] == 'real' or os.path.exists(inst['path']):
+        if inst['family'] == 'real':
+            continue
+        if inst['family'].startswith('planted'):
+            if inst['name'] in planted_done and os.path.exists(inst['path']):
+                continue
+            from planted import generate
+            flips = generate(inst['path'], inst['n'], inst['c'], inst['q'])
+            if inst['name'] not in planted_done:
+                append(planted_path, {'instance': inst['name'], 'family': inst['family'], 'n': inst['n'],
+                                      'c': inst['c'], 'q': inst['q'], 'f_planted': flips})
+            print('graph', inst['name'], flush=True)
+            continue
+        if os.path.exists(inst['path']):
             continue
         os.makedirs(os.path.dirname(inst['path']), exist_ok=True)
         subprocess.run([exe('cc_cpu'), '--n', str(inst['n']), '--density', str(inst['p']), '--graph-seed',

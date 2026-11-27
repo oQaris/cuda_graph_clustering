@@ -8,6 +8,9 @@
 \usepackage{booktabs,longtable,array,multirow}
 \usepackage{enumitem}
 \usepackage{graphicx}
+\usepackage[labelsep=period]{caption}  % «Рис. 1.», «Таблица 1.»
+\usepackage{tikz}  % рис. 1
+\usetikzlibrary{babel,fit,backgrounds,shapes.misc}
 \usepackage[hidelinks]{hyperref}
 
 % теоремы из чужих работ: источник после номера без круглых скобок, «Теорема 2 [6, теорема 3].»
@@ -40,6 +43,9 @@
 % тело таблицы подставляется примитивом: после \input внутри tabular ломается \bottomrule
 \makeatletter\newcommand{\tabin}[1]{\@@input #1 }\makeatother
 \input{tables/numbers}  % числа из данных, docs/compare/tables.py
+\input{tables/numbers_planted}  % зашумлённые кластерные графы, docs/compare/tables_planted.py
+% рисунки встают рядом с текстом, который их обсуждает: два рисунка помещаются в верхнюю часть одной страницы
+\renewcommand{\topfraction}{0.85}\renewcommand{\bottomfraction}{0.6}\renewcommand{\textfraction}{0.1}
 
 \title{Популяционный локальный поиск, нижние оценки и приближённые алгоритмы в~задаче кластеризации вершин графа}
 \author{С.\,А.~Романов, А.\,В.~Моршинин, П.\,А.~Борисовский\\[2pt]
@@ -58,8 +64,9 @@
 \input{sections/bounds}
 \input{sections/algorithms}
 \input{sections/experiment}
-\clearpage
 \input{sections/conclusion}
+\input{sections/appendix}
+\clearpage
 
 \input{sections/references}
 
