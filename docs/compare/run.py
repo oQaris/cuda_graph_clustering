@@ -3,7 +3,8 @@
 #   python docs/compare/run.py gen                         графы G(n, p) через cc_cpu --save-graph
 #   python docs/compare/run.py approx [--algorithms …]      N¹ₖ, A2 и A3 (bin/approx), CSW, A1 (bin/local_search)
 #   python docs/compare/run.py bounds [--only …]            оценки Ут.1–6 и их усиления (bin/bounds), сокет 1
-#   python docs/compare/run.py lp [--plus] [--part I/N]     ЛП (с --plus — с усилением) при n ≤ 120 (docs/compare/lp.py)
+#   python docs/compare/run.py lp [--plus] [--suffix S] [--limit L] [--part I/N]  ЛП (--plus: с усилением) при
+#                                                           n ≤ 120 с лимитом L с, результат в lp[_plus]S
 #   python docs/compare/run.py exact [--only …]             точный OPT (bin/gc_bnb) при n ≤ 40
 #   python docs/compare/run.py pbils --card C --part I/N    PBILS на карте C, доля I из N заданий
 import argparse
@@ -30,7 +31,7 @@ APPROX_LIMIT = 600     # с на прогон приближённого алг�
 # approx.jsonl таблицы не читают.
 APPROX_KS = {'iin': (2, 3, 4, 5), 'csw': (2,), 'csw_gpu': (2,), 'a1': (3,), 'a2': (3,), 'nle': ()}
 BOUNDS_LIMIT = 600     # с на упаковку P3 и взвешенную оценку Ут.4
-LP_LIMIT = 300
+LP_LIMIT = 7200        # с на пару (instance, k): ЛП+ с неравенствами для множеств U решается до 2725 с
 EXACT_LIMIT = 600
 PBILS_LIMIT = 3600
 PBILS_WARMUP_RUNS = 1  # первый прогон отбрасывается: в него входит создание контекста CUDA
@@ -244,10 +245,11 @@ def mode_bounds(args):
 
 
 def mode_lp(args):
-    # ЛП-релаксация ЦЛП (--plus: с неравенством для S = V, docs/compare/lp.py) при n ≤ LP_MAX_N; доля --part.
+    # ЛП-релаксация ЦЛП (--plus: с неравенствами для V и множеств U оценки через подмножество вершин,
+    # docs/compare/lp.py) при n ≤ LP_MAX_N; доля --part, лимит --limit.
     from lp import relax
     name = 'lp_plus' if args.plus else 'lp'
-    path = os.path.join(RESULTS, name + '.jsonl')
+    path = os.path.join(RESULTS, name + args.suffix + '.jsonl')
     done = {(r['instance'], r['k']) for r in load(path)}
     size = sizes()
     jobs = [(inst, k) for inst in selected(args) if size(inst) <= LP_MAX_N for k in inst['ks']]
@@ -255,7 +257,7 @@ def mode_lp(args):
     for index, (inst, k) in enumerate(jobs):
         if index % parts != part or (inst['name'], k) in done:
             continue
-        value, status, rows, sec = relax(dense_adjacency(inst), k, strong=args.plus, time_limit=LP_LIMIT)
+        value, status, rows, sec = relax(dense_adjacency(inst), k, strong=args.plus, time_limit=args.limit)
         append(path, {'instance': inst['name'], 'family': inst['family'], 'k': k, name: value, 'status': status,
                       'rows': rows, 'seconds': sec})
 
@@ -327,6 +329,8 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument('mode', choices=['gen', 'approx', 'bounds', 'lp', 'exact', 'pbils'])
     ap.add_argument('--plus', action='store_true')
+    ap.add_argument('--suffix', default='', help='суффикс файла результатов lp, например _v2')
+    ap.add_argument('--limit', type=float, default=LP_LIMIT, help='лимит времени ЛП на пару (instance, k), с')
     ap.add_argument('--only', default='')
     ap.add_argument('--card', type=int, default=0)
     ap.add_argument('--part', default='0/1')

@@ -149,6 +149,11 @@ def numbers(sel):
     for c, word in C_WORDS.items():
         part = [ratio(r) for r in lb if r['c'] == c]
         out[f'PlantedRatioMin{word}'] = dec(down(min(part), 4), 4) if part else '---'
+    # текст: L = f_pl, то есть решение PBILS оптимально, ровно на всех графах с c = 2 (и ни на одном с c = 3, 5)
+    proved = [r for r in lb if r['lb'] == r['f_pl']]
+    assert sorted({r['c'] for r in proved}) == [2] and len(proved) == sum(r['c'] == 2 for r in lb), \
+        [(r['instance'], r['lb'], r['f_pl']) for r in lb if r['c'] == 2 and r['lb'] != r['f_pl']]
+    out['PlantedOptProved'] = len(proved)
     out['PlantedErrMax'] = pct(max(map(err, lb))) if lb else '---'
     for n, word in N_WORDS.items():
         part = [err(r) for r in lb if r['n'] == n]
@@ -158,6 +163,8 @@ def numbers(sel):
         [(r['instance'], r['lb_by']) for r in lb if r['lb'] not in (r.get('spec'), r.get('p3'))]
     chains = [r for r in lb if r.get('p3') == r['lb']]
     out['PlantedSignBest'] = sum(r.get('spec') == r['lb'] for r in lb)
+    # текст: у всех таких графов одно и то же q («все они с q = …»)
+    assert len({r['q'] for r in chains}) <= 1, sorted({r['q'] for r in chains})
     out['PlantedChainsBestQMax'] = tables.pdec(max(r['q'] for r in chains)) if chains else '---'
     # текст: на остальных графах (они есть) L даёт упаковка цепей
     assert not lb or out['PlantedSignBest'] < len(lb), 'L везде дала матрица знаков: текст об остальных графах устарел'

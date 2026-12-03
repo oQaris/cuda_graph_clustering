@@ -28,27 +28,38 @@ IIN = dict(color='#eb6834', marker='s', markersize=3.5, linewidth=1.1, linestyle
 
 
 def gap(r, f):
-    # (f − L)/L в процентах; L < f на всех графах рисунка, иначе точку нельзя показать на логарифмической оси
+    # (f − L)/L в процентах; при f = L (оптимум доказан) значение 0 рисуется на нижней границе логарифмической оси
     if f is None:
         return None
-    assert f > r['lb'], (r['instance'], f, r['lb'])
+    assert f >= r['lb'], (r['instance'], f, r['lb'])
     return 100 * (f - r['lb']) / r['lb']
+
+
+def series(r, ls):
+    # значения (f − L)/L всех рисуемых величин графа: f_pl, N¹ₖ, PBILS, CSW или A3
+    out = [gap(r, r['f_pl']), gap(r, r.get('pbils_f'))]
+    if r.get('iin_status') == 'ok':
+        out.append(gap(r, r['iin_f']))
+    if ls and r.get(ls + '_status') == 'ok':
+        out.append(gap(r, r[ls + '_f']))
+    return [y for y in out if y is not None]
 
 
 def plot(rows, n=tables_planted.FIG_N):
     sel = [r for r in tables_planted.planted_rows(rows) if r['n'] == n and tables_planted.lb_final(r)
            and r.get('f_pl') is not None]
     fig, axes = plt.subplots(1, len(instances.PLANTED_CLUSTERS), figsize=(16 / 2.54, 6.2 / 2.54), sharey=True)
-    values = []
+    values = [y for r in sel for y in series(r, tables.LS_ALGO.get(r['c'])) if y > 0]
+    floor = 10 ** math.floor(math.log10(min(values))) / 1.6 if values else 1e-3  # нижняя граница оси и место нулей
     for ax, c in zip(axes, instances.PLANTED_CLUSTERS):
         by_q = {r['q']: r for r in sel if r['c'] == c}
         ls = tables.LS_ALGO.get(c)
 
         def draw(value, style):
-            # по точке на каждое q; NaN — нет точки, линия рвётся
+            # по точке на каждое q; NaN — нет точки, линия рвётся; 0 — на нижней границе
             ys = [value(by_q[q]) if q in by_q else None for q in instances.PLANTED_NOISE]
-            values.extend(y for y in ys if y is not None)
-            ax.plot(instances.PLANTED_NOISE, [math.nan if y is None else y for y in ys], **style)
+            ax.plot(instances.PLANTED_NOISE, [math.nan if y is None else max(y, floor) for y in ys], clip_on=False,
+                    **style)
 
         draw(lambda r: gap(r, r['f_pl']), FPL)
         draw(lambda r: gap(r, r['iin_f']) if r.get('iin_status') == 'ok' else None, IIN)
@@ -69,8 +80,8 @@ def plot(rows, n=tables_planted.FIG_N):
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:g}'.replace('.', ',')))
         ax.grid(True, which='major', color='#e4e4e0', linewidth=0.5)
         ax.set_axisbelow(True)
-    if values:  # ось от декады ниже наименьшего значения до удвоенного наибольшего
-        axes[0].set_ylim(10 ** math.floor(math.log10(min(values))), 2 * max(values))
+    if values:  # ось от декады ниже наименьшего положительного значения до удвоенного наибольшего
+        axes[0].set_ylim(floor, 2 * max(values))
     axes[0].set_ylabel('$(f-L)/L$, %')
     handles = [Line2D([], [], label='$f_{\\mathrm{pl}}$', **FPL), Line2D([], [], label='PBILS', **PBILS),
                Line2D([], [], label='CSW ($c=2$), A3 ($c=3$)', **LS),

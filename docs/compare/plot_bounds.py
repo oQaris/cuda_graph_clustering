@@ -77,9 +77,12 @@ def nan(values):
 
 
 def stopped(ax, rows, p, value):
-    # ЛП+ там, где её решение остановлено по лимиту времени: полый маркер поверх линии
+    # ЛП+ там, где её решение остановлено по лимиту времени: полый маркер поверх линии; элемент легенды или None, если
+    # таких точек на панели нет
     _, _, color, marker, _ = next(s for s in SERIES if s[0] == 'lp_plus')
     pts = series(rows, p, lambda r: value(r) if r.get('lp_plus_status') not in (None, 'ok') else None)
+    if all(v is None for v in pts):
+        return None
     ax.plot(GNP_SIZES, nan(pts), linestyle='none', marker=marker, markersize=3.5, color=color,
             markerfacecolor='white', markeredgewidth=1.0, zorder=3)
     return Line2D([], [], linestyle='none', marker=marker, markersize=3.5, color=color, markerfacecolor='white',
@@ -88,30 +91,32 @@ def stopped(ax, rows, p, value):
 
 def plot_ratio(rows):
     fig, axes = panels(6.2)
+    stops = []
     for ax, p in zip(axes, GNP_DENSITIES):
         ax.axhline(1.0, color='#9a9a96', linewidth=0.6, zorder=1)
         for key, label, color, marker, ls in SERIES:
             ax.plot(GNP_SIZES, nan(series(rows, p, lambda r: bound_ratio(r, key))), **style(color, marker, ls))
-        stop = stopped(ax, rows, p, lambda r: bound_ratio(r, 'lp_plus'))
+        stops.append(stopped(ax, rows, p, lambda r: bound_ratio(r, 'lp_plus')))
         ax.set_ylim(0, 1.05)
         ax.yaxis.set_major_locator(MultipleLocator(0.2))
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:.1f}'.replace('.', ',')))
     axes[0].set_ylabel('оценка / значение PBILS')
-    legend(fig, [stop])
+    legend(fig, [s for s in stops if s][:1])
     return fig
 
 
 def plot_time(rows):
     fig, axes = panels(6.2)
+    stops = []
     for ax, p in zip(axes, GNP_DENSITIES):
         for key, label, color, marker, ls in SERIES:
             t = series(rows, p, lambda r: r.get(key + '_t'))
             ax.plot(GNP_SIZES, nan([None if v is None else max(v, TIME_FLOOR) for v in t]), **style(color, marker, ls))
-        stop = stopped(ax, rows, p, lambda r: max(r['lp_plus_t'], TIME_FLOOR))
+        stops.append(stopped(ax, rows, p, lambda r: max(r['lp_plus_t'], TIME_FLOOR)))
         ax.set_yscale('log')
         ax.set_ylim(TIME_FLOOR / 1.6, 3e3)
     axes[0].set_ylabel('время, с')
-    legend(fig, [stop])
+    legend(fig, [s for s in stops if s][:1])
     return fig
 
 
