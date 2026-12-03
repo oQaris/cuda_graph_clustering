@@ -1,5 +1,5 @@
 \newcommand{\ExactPairs}{36}
-\newcommand{\ExactKnown}{31}
+\newcommand{\ExactKnown}{33}
 \newcommand{\ExactIinMax}{1{,}41}
 \newcommand{\ExactCswPairs}{9}
 \newcommand{\ExactAOneMax}{1{,}11}
@@ -18,9 +18,10 @@
 \newcommand{\MaxNCsw}{$5000$--$10\,000$}
 \newcommand{\MaxNAOne}{$1000$}
 \newcommand{\MaxNATwo}{$2000$--$5000$}
-\newcommand{\PbilsMaxTimeGnp}{40{,}1}
-\newcommand{\RoadNPkMin}{0{,}989}
+\newcommand{\PbilsMaxTimeGnp}{44{,}8}
+\newcommand{\RoadNPkMin}{0{,}988}
 \newcommand{\RoadNPkMax}{1{,}000}
+\newcommand{\RoadMaxDegree}{22}
 \newcommand{\RealPairsTwo}{27}
 \newcommand{\RealPairsThree}{27}
 \newcommand{\RealDoneIinThree}{23}
@@ -31,8 +32,7 @@
 \newcommand{\RealRatioMax}{1{,}008}
 \newcommand{\SpectralPairs}{24}
 \newcommand{\SpectralBetter}{11}
-\newcommand{\PbilsLimitList}{ruwiki\_clickstream при $k=3$}
-\newcommand{\PbilsMaxTimeReal}{3634}
+\newcommand{\PbilsMaxTimeReal}{3157}
 \newcommand{\GnpLsTwoPairs}{21}
 \newcommand{\GnpLsTwoBetter}{1}
 \newcommand{\GnpLsTwoDiffMin}{$-$0{,}015}
@@ -44,35 +44,49 @@
 \newcommand{\RealLsTwoBetter}{10}
 \newcommand{\RealLsTwoDiffMin}{$-$0{,}018}
 \newcommand{\RealLsTwoDiffMax}{0{,}020}
-\newcommand{\RealLsThreePairs}{22}
-\newcommand{\RealLsThreeBetter}{8}
+\newcommand{\RealLsThreePairs}{23}
+\newcommand{\RealLsThreeBetter}{9}
 \newcommand{\RealLsThreeDiffMin}{$-$0{,}024}
 \newcommand{\RealLsThreeDiffMax}{2{,}88}
 \newcommand{\LsTwoDiffMax}{0{,}16}
 \newcommand{\LsThreeDiffMax}{3{,}86}
-\newcommand{\RealIinPMin}{1{,}003}
+\newcommand{\RealIinPMin}{1{,}002}
 \newcommand{\RealIinPMax}{3{,}000}
 \newcommand{\RoadGapCswMin}{0{,}020}
-\newcommand{\RoadGapCswMax}{0{,}084}
-\newcommand{\RoadGapPbilsTwoMin}{0{,}206}
-\newcommand{\RoadGapPbilsTwoMax}{0{,}308}
+\newcommand{\RoadGapCswMax}{0{,}085}
+\newcommand{\RoadGapPbilsTwoMin}{0{,}204}
+\newcommand{\RoadGapPbilsTwoMax}{0{,}309}
 \newcommand{\RoadGapAThreeMin}{0{,}102}
-\newcommand{\RoadGapAThreeMax}{0{,}171}
+\newcommand{\RoadGapAThreeMax}{0{,}184}
 \newcommand{\RoadGapPbilsThreeMin}{0{,}233}
 \newcommand{\RoadGapPbilsThreeMax}{0{,}389}
-\newcommand{\LsThreeMaxTime}{0{,}14}
+\newcommand{\LsThreeMaxTime}{0{,}13}
+\newcommand{\LsThreeGainMin}{3{,}33}
+\newcommand{\LsThreeGainMax}{40{,}71}
 \newcommand{\IinTwoMaxTime}{0{,}43}
-\newcommand{\CswRunPairs}{30}
-\newcommand{\CswPbilsRealMin}{2{,}9}
-\newcommand{\CswPbilsRealMax}{5{,}5}
+\newcommand{\CswRunPairs}{22}
+\newcommand{\CswDonePairs}{17}
+\newcommand{\CswSlowRunsNote}{, но на pubmed два из трёх запусков PBILS длились дольше CSW, а среднее время меньше на 2\,\%}
+\newcommand{\CswPbilsRealMin}{2{,}7}
+\newcommand{\CswPbilsRealMax}{6{,}0}
 \newcommand{\GnpLsTimeMin}{9}
-\newcommand{\GnpLsTimeMax}{949}
-\newcommand{\CswGpuPbilsMin}{2{,}4}
-\newcommand{\CswGpuPbilsMax}{49}
-\newcommand{\RealAThreeTimePairs}{16}
-\newcommand{\RealAThreeFaster}{12}
-\newcommand{\RealPairEdgeMin}{66}
-\newcommand{\RealPairEdgeMax}{42\,877}
+\newcommand{\GnpLsTimeMax}{950}
+\newcommand{\CswGpuPbilsMin}{3{,}1}
+\newcommand{\CswGpuPbilsMax}{63}
+\newcommand{\CswGpuPbilsTimes}{раза}
+\newcommand{\RealAThreeTimePairs}{17}
+\newcommand{\RealAThreeFaster}{13}
+\newcommand{\RoadAThreeNote}{, в том числе на всех 8 графах дорог и транспортных сетей, где значение A3 к тому же меньше}
+\newcommand{\ExRoadSpecGap}{104}
+\newcommand{\ExRoadCswGap}{2\,280}
+\newcommand{\ExRoadPbilsGap}{12\,059}
+\newcommand{\ExRoadPbilsExcess}{11\,955}
+\newcommand{\PbilsOverCount}{6}
+\newcommand{\PbilsOverList}{city\_reviews при $k=3$, ogbn\_arxiv при $k=3$, wiki\_talk\_ru при $k=3$, osm\_moscow\_service при $k=3$, ruwiki\_clickstream при $k=2$, ruwiki\_clickstream при $k=3$}
+\newcommand{\PbilsOverNote}{; из них A3 получил решение только на osm\_moscow\_service при $k=3$, и оно лучше решения PBILS}
+\newcommand{\RealBigApproxNote}{CSW не уложился в лимит ни на одном, A2 уложился только на osm\_moscow\_service}
+\newcommand{\RealPairEdgeMin}{26}
+\newcommand{\RealPairEdgeMax}{42\,878}
 \newcommand{\SpectralCswPairs}{22}
 \newcommand{\SpectralCswBetter}{11}
 \newcommand{\SpectralRoadCutMax}{1{,}2}
@@ -81,13 +95,18 @@
 \newcommand{\GainShareMax}{0{,}78}
 \newcommand{\SignRealBelowEdgesMin}{0{,}39}
 \newcommand{\SignRealBelowEdgesMax}{62{,}6}
+\newcommand{\RealSignBelowEdgesNote}{, а с подобранным $z$ она не меньше оценки~\eqref{eq:edges} на всех этих графах, кроме city\_roads\_l и osm\_moscow\_service}
 \newcommand{\RandRatioMax}{1{,}080}
+\newcommand{\TimeSignRealMax}{3309}
+\newcommand{\CertTimeMax}{18\,159}
+\newcommand{\CertTimeMaxGraph}{ruwiki\_clickstream}
+\newcommand{\GnpShiftGainMax}{0{,}69}
+\newcommand{\RoadLbEdgesMax}{0{,}0012}
 \newcommand{\BoundsFigK}{3}
 \newcommand{\SignNinetyFiveN}{200}
 \newcommand{\SignNinetyFiveNAll}{1000}
 \newcommand{\TimeSubsetMax}{4{,}54}
 \newcommand{\TimePThreeMax}{132}
-\newcommand{\TimeDhMax}{15{,}0}
 \newcommand{\TimeSignMax}{2446}
 \newcommand{\TimeSignZeroMax}{9{,}95}
 \newcommand{\TimeLpPlusMax}{2726}
@@ -98,4 +117,5 @@
 \newcommand{\RealLpPlusPairs}{12}
 \newcommand{\RealSpecBestPairs}{53}
 \newcommand{\RealBigPairs}{58}
+\newcommand{\RealSpecOtherList}{(city\_roads\_l при $k=2,3$, osm\_moscow\_service при $k=2,3$, wiki\_talk\_ru при $k=3$)}
 \newcommand{\RealLbEdgesMax}{0{,}505}

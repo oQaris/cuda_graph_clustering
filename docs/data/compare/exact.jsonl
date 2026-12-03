@@ -5,16 +5,16 @@
 {"instance": "gnp_n30_p0.1", "family": "gnp_p0.1", "k": 2, "f": 180, "lb": 180, "optimal": true, "seconds": 0.137, "host": "jupyter", "stamp": "2026-11-20T12:26:00Z"}
 {"instance": "gnp_n30_p0.1", "family": "gnp_p0.1", "k": 3, "f": 115, "lb": 115, "optimal": true, "seconds": 41.263, "host": "jupyter", "stamp": "2026-11-20T12:26:42Z"}
 {"instance": "gnp_n40_p0.1", "family": "gnp_p0.1", "k": 2, "f": 336, "lb": 336, "optimal": true, "seconds": 18.206, "host": "jupyter", "stamp": "2026-11-20T12:27:00Z"}
-{"instance": "gnp_n30_p0.1", "family": "gnp_p0.1", "k": 4, "f": -1, "lb": 69, "optimal": false, "seconds": 600.001, "host": "jupyter", "stamp": "2026-11-20T12:36:00Z"}
-{"instance": "gnp_n30_p0.1", "family": "gnp_p0.1", "k": 5, "f": -1, "lb": 33, "optimal": false, "seconds": 600.0, "host": "jupyter", "stamp": "2026-11-20T12:36:00Z"}
-{"instance": "gnp_n40_p0.1", "family": "gnp_p0.1", "k": 5, "f": -1, "lb": 71, "optimal": false, "seconds": 600.001, "host": "jupyter", "stamp": "2026-11-20T12:37:00Z"}
+{"instance": "gnp_n30_p0.1", "family": "gnp_p0.1", "k": 4, "f": 84, "lb": 84, "optimal": true, "seconds": 590.914, "host": "jupyter", "stamp": "2026-12-03T10:43:36Z"}
+{"instance": "gnp_n30_p0.1", "family": "gnp_p0.1", "k": 5, "f": 66, "lb": 66, "optimal": true, "seconds": 2835.312, "host": "jupyter", "stamp": "2026-12-03T11:21:00Z"}
+{"instance": "gnp_n40_p0.1", "family": "gnp_p0.1", "k": 5, "f": -1, "lb": 71, "optimal": false, "seconds": 3600.001, "host": "jupyter", "stamp": "2026-12-03T11:33:45Z"}
 {"instance": "gnp_n20_p0.3", "family": "gnp_p0.3", "k": 4, "f": 46, "lb": 46, "optimal": true, "seconds": 0.004, "host": "jupyter", "stamp": "2026-11-20T12:37:00Z"}
 {"instance": "gnp_n30_p0.3", "family": "gnp_p0.3", "k": 3, "f": 122, "lb": 122, "optimal": true, "seconds": 0.076, "host": "jupyter", "stamp": "2026-11-20T12:37:00Z"}
 {"instance": "gnp_n40_p0.3", "family": "gnp_p0.3", "k": 2, "f": 312, "lb": 312, "optimal": true, "seconds": 0.155, "host": "jupyter", "stamp": "2026-11-20T12:37:00Z"}
-{"instance": "gnp_n40_p0.1", "family": "gnp_p0.1", "k": 3, "f": -1, "lb": 177, "optimal": false, "seconds": 600.0, "host": "jupyter", "stamp": "2026-11-20T12:46:00Z"}
+{"instance": "gnp_n40_p0.1", "family": "gnp_p0.1", "k": 3, "f": -1, "lb": 177, "optimal": false, "seconds": 3600.0, "host": "jupyter", "stamp": "2026-12-03T11:33:45Z"}
 {"instance": "gnp_n20_p0.3", "family": "gnp_p0.3", "k": 2, "f": 70, "lb": 70, "optimal": true, "seconds": 0.001, "host": "jupyter", "stamp": "2026-11-20T12:46:00Z"}
 {"instance": "gnp_n20_p0.3", "family": "gnp_p0.3", "k": 5, "f": 43, "lb": 43, "optimal": true, "seconds": 0.003, "host": "jupyter", "stamp": "2026-11-20T12:46:00Z"}
-{"instance": "gnp_n40_p0.1", "family": "gnp_p0.1", "k": 4, "f": -1, "lb": 110, "optimal": false, "seconds": 600.001, "host": "jupyter", "stamp": "2026-11-20T12:46:00Z"}
+{"instance": "gnp_n40_p0.1", "family": "gnp_p0.1", "k": 4, "f": -1, "lb": 110, "optimal": false, "seconds": 3600.001, "host": "jupyter", "stamp": "2026-12-03T11:33:45Z"}
 {"instance": "gnp_n20_p0.3", "family": "gnp_p0.3", "k": 3, "f": 53, "lb": 53, "optimal": true, "seconds": 0.004, "host": "jupyter", "stamp": "2026-11-20T12:46:00Z"}
 {"instance": "gnp_n30_p0.3", "family": "gnp_p0.3", "k": 2, "f": 166, "lb": 166, "optimal": true, "seconds": 0.016, "host": "jupyter", "stamp": "2026-11-20T12:46:00Z"}
 {"instance": "gnp_n40_p0.3", "family": "gnp_p0.3", "k": 5, "f": 190, "lb": 190, "optimal": true, "seconds": 540.503, "host": "jupyter", "stamp": "2026-11-20T12:46:01Z"}
@@ -36,7 +36,7 @@
 {"instance": "gnp_n40_p0.5", "family": "gnp_p0.5", "k": 4, "f": 277, "lb": 277, "optimal": true, "seconds": 84.037, "host": "jupyter", "stamp": "2026-11-20T12:48:36Z"}
 {"instance": "karate", "family": "real", "k": 3, "f": 139, "lb": 139, "optimal": true, "seconds": 50.741, "host": "jupyter", "stamp": "2026-11-20T12:49:27Z"}
 {"instance": "gnp_n40_p0.5", "family": "gnp_p0.5", "k": 5, "f": 276, "lb": 276, "optimal": true, "seconds": 586.861, "host": "jupyter", "stamp": "2026-11-20T12:55:48Z"}
-{"instance": "karate", "family": "real", "k": 5, "f": -1, "lb": 51, "optimal": false, "seconds": 600.0, "host": "jupyter", "stamp": "2026-11-20T13:05:48Z"}
+{"instance": "karate", "family": "real", "k": 5, "f": -1, "lb": 51, "optimal": false, "seconds": 3600.0, "host": "jupyter", "stamp": "2026-12-03T11:33:45Z"}
 {"instance": "planted_n40_c2_q0.05", "family": "planted_c2_q0.05", "k": 2, "f": 39, "lb": 39, "optimal": true, "seconds": 0.0, "host": "jupyter", "stamp": "2026-11-27T11:50:15Z"}
 {"instance": "planted_n40_c2_q0.1", "family": "planted_c2_q0.1", "k": 2, "f": 72, "lb": 72, "optimal": true, "seconds": 0.001, "host": "jupyter", "stamp": "2026-11-27T11:50:15Z"}
 {"instance": "planted_n40_c2_q0.2", "family": "planted_c2_q0.2", "k": 2, "f": 168, "lb": 168, "optimal": true, "seconds": 0.001, "host": "jupyter", "stamp": "2026-11-27T11:50:15Z"}
@@ -51,4 +51,4 @@
 {"instance": "planted_n40_c5_q0.1", "family": "planted_c5_q0.1", "k": 5, "f": 78, "lb": 78, "optimal": true, "seconds": 0.001, "host": "jupyter", "stamp": "2026-11-27T11:50:31Z"}
 {"instance": "planted_n40_c5_q0.2", "family": "planted_c5_q0.2", "k": 5, "f": 164, "lb": 164, "optimal": true, "seconds": 0.061, "host": "jupyter", "stamp": "2026-11-27T11:50:31Z"}
 {"instance": "planted_n40_c5_q0.3", "family": "planted_c5_q0.3", "k": 5, "f": 225, "lb": 225, "optimal": true, "seconds": 197.395, "host": "jupyter", "stamp": "2026-11-27T11:53:49Z"}
-{"instance": "planted_n40_c5_q0.4", "family": "planted_c5_q0.4", "k": 5, "f": -1, "lb": 215, "optimal": false, "seconds": 600.002, "host": "jupyter", "stamp": "2026-11-27T12:03:49Z"}
+{"instance": "planted_n40_c5_q0.4", "family": "planted_c5_q0.4", "k": 5, "f": 262, "lb": 262, "optimal": true, "seconds": 3102.951, "host": "jupyter", "stamp": "2026-12-03T11:25:28Z"}

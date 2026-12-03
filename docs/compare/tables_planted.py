@@ -87,8 +87,18 @@ def pct(x):
 
 
 def times(x):
-    # «в … раз»: целое от 10, иначе один знак
+    # «в … раз»: целое от 10, иначе один знак (без округления; концы диапазона — times_lo и times_hi)
     return f'{x:.0f}' if x >= 10 else dec(x, 1)
+
+
+def times_lo(x):
+    # нижний конец диапазона «в … раз»: вниз
+    return f'{math.floor(x):.0f}' if x >= 10 else dec(down(x, 1), 1)
+
+
+def times_hi(x):
+    # верхний конец диапазона «в … раз»: вверх
+    return f'{math.ceil(x):.0f}' if x >= 10 else dec(tables.up(x, 1), 1)
 
 
 def span(out, word, values, fmt_min, fmt_max):
@@ -154,6 +164,8 @@ def numbers(sel):
     assert sorted({r['c'] for r in proved}) == [2] and len(proved) == sum(r['c'] == 2 for r in lb), \
         [(r['instance'], r['lb'], r['f_pl']) for r in lb if r['c'] == 2 and r['lb'] != r['f_pl']]
     out['PlantedOptProved'] = len(proved)
+    # текст: при z = 0 оценка через матрицу знаков ни на одном из этих графов не равна f_pl — нужен подбор z
+    assert all(r['spec0'] < r['f_pl'] for r in proved), [r['instance'] for r in proved if r['spec0'] >= r['f_pl']]
     out['PlantedErrMax'] = pct(max(map(err, lb))) if lb else '---'
     for n, word in N_WORDS.items():
         part = [err(r) for r in lb if r['n'] == n]
@@ -179,13 +191,11 @@ def numbers(sel):
     out['PlantedSmallKnown'] = len(known)
     out['PlantedSmallOptBelow'] = len(below)
     out['PlantedSmallOptBelowQMin'] = tables.pdec(min(r['q'] for r in below)) if below else '---'
-    # текст: PBILS нашёл оптимум в каждом запуске; на оставшемся графе (он один) оптимум не найден за лимит, и
-    # значение PBILS на нём меньше f_pl
+    # текст и подпись табл. tab:planted: оптимум найден на всех малых графах, и PBILS нашёл его в каждом запуске
     assert all(r['pbils_fmax'] == r['opt'] for r in known), [r['instance'] for r in known if r['pbils_fmax'] != r['opt']]
-    assert not small or len(unknown) == 1, f'оптимум не найден на {len(unknown)} малых графах: текст говорит об одном'
+    assert not unknown, f'оптимум не найден на {len(unknown)} малых графах: текст говорит, что найден на всех'
     # текст: из f = f_pl не следует, что найден оптимум (есть графы с OPT < f_pl)
     assert not known or below, 'OPT = f_pl на всех малых графах: текст устарел'
-    assert all(r['pbils_fmax'] < r['f_pl'] for r in unknown), [r['instance'] for r in unknown]
 
     # Приближённые алгоритмы: на графах с n ≥ BIG_N против f_pl, на малых против OPT; время и во сколько раз дольше
     # PBILS (PBILS на графическом процессоре, алгоритмы на центральном)
@@ -209,12 +219,19 @@ def numbers(sel):
         # в … из … случаев
         assert equal == len(ok), (alg, equal, len(ok))
         assert all(r[alg + '_t'] > r['pbils_t'] for r in ok if r.get('pbils_t')), alg
+        # текст: где решения A3 нет, A2 не уложился в лимит; CSW на зашумлённых графах с c = 2 получил все решения
+        if alg == 'a3':
+            assert all(r.get('a2_status') == 'timeout' for r in part if r['a3_status'] != 'ok')
+        else:
+            assert len(ok) == len(part), alg
         out[f'PlantedSmall{word}Pairs'] = len(sm)
         out[f'PlantedSmall{word}Opt'] = sm_opt
         if alg == 'csw':
             out['PlantedCswEqual'] = equal  # заключение
-        span(out, f'Planted{word}Time', [r[alg + '_t'] for r in ok], tables.sec, lambda x: tables.sec(x, ceil=True))
-        span(out, f'Planted{word}Speed', [r[alg + '_t'] / r['pbils_t'] for r in ok if r.get('pbils_t')], times, times)
+        span(out, f'Planted{word}Time', [r[alg + '_t'] for r in ok], lambda x: tables.sec(x, floor=True),
+             lambda x: tables.sec(x, ceil=True))
+        speed = [r[alg + '_t'] / r['pbils_t'] for r in ok if r.get('pbils_t')]
+        span(out, f'Planted{word}Speed', speed, times_lo, times_hi)
     return out
 
 

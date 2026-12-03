@@ -4,7 +4,10 @@ import os
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 GNP_DIR = os.path.join(ROOT, 'data', 'compare', 'gnp')
 REAL_DIR = os.path.join(ROOT, 'data', 'real', 'graphs')
-RESULTS = os.environ.get('COMPARE_RESULTS', os.path.join(ROOT, 'docs', 'data', 'compare'))
+# COMPARE_SET=replicas: вместо основной выборки — повторные графы (replica_instances), результаты в своей папке
+COMPARE_SET = os.environ.get('COMPARE_SET', 'main')
+RESULTS = os.environ.get('COMPARE_RESULTS', os.path.join(ROOT, 'docs', 'data', 'compare',
+                                                         *(('replicas',) if COMPARE_SET == 'replicas' else ())))
 
 GNP_SIZES = (20, 30, 40, 100, 200, 500, 1000, 2000, 5000, 10000)
 GNP_DENSITIES = (0.1, 0.3, 0.5)
@@ -42,8 +45,34 @@ def planted_name(n, c, q):
     return f'planted_n{n}_c{c}_q{q}'
 
 
+# Повторные графы: в режимах, выбранных до запуска, ещё по одному графу на каждый seed из REPLICA_SEEDS (в основной
+# выборке seed 1). Режим G(n, p) — (n, p, k), режим зашумлённого кластерного графа — (n, c, q), k = c.
+REPLICA_DIR = os.path.join(ROOT, 'data', 'compare', 'replicas')
+REPLICA_SEEDS = tuple(range(2, 12))
+REPLICA_GNP = ((200, 0.3, 5), (200, 0.5, 2))
+REPLICA_PLANTED = ((1000, 3, 0.4), (1000, 5, 0.4))
+
+
+def replica_instances():
+    out = []
+    for n, p, k in REPLICA_GNP:
+        for seed in REPLICA_SEEDS:
+            name = f'{gnp_name(n, p)}_k{k}_s{seed}'
+            out.append({'name': name, 'family': f'rep_gnp_p{p}', 'path': os.path.join(REPLICA_DIR, name + '.txt'),
+                        'flag': '--graph', 'ks': (k,), 'n': n, 'p': p, 'seed': seed, 'replica': True})
+    for n, c, q in REPLICA_PLANTED:
+        for seed in REPLICA_SEEDS:
+            name = f'{planted_name(n, c, q)}_s{seed}'
+            out.append({'name': name, 'family': f'rep_planted_c{c}_q{q}',
+                        'path': os.path.join(REPLICA_DIR, name + '.txt'), 'flag': '--graph', 'ks': (c,), 'n': n,
+                        'c': c, 'q': q, 'seed': seed, 'replica': True})
+    return out
+
+
 def instances():
     # (имя, семейство, путь, флаг загрузки, ks, параметры для подписи); порядок — по возрастанию размера.
+    if COMPARE_SET == 'replicas':
+        return replica_instances()
     out = []
     for p in GNP_DENSITIES:
         for n in GNP_SIZES:

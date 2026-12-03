@@ -23,7 +23,8 @@ import numpy as np
 from instances import EXACT_MAX_N, GNP_SEED, LP_MAX_N, NARROW_MAX_N, RESULTS, ROOT, instances
 
 SOCKET0 = '0-9,20-29'      # Xeon 4210 ×2 на сервере с V100: сокет 0 — приближённые алгоритмы
-BOUNDS_CORES = '10-16,30-36'  # сокет 1 без ядер 17–19 и 37–39, на них процессы PBILS
+# сокет 1 без ядер 17–19 и 37–39, на них процессы PBILS; COMPARE_BOUNDS_CORES — другие ядра
+BOUNDS_CORES = os.environ.get('COMPARE_BOUNDS_CORES', '10-16,30-36')
 APPROX_THREADS = 20
 APPROX_LIMIT = 600     # с на прогон приближённого алгоритма
 # k, при которых запускается алгоритм: N¹ₖ — при всех; CSW (bin/local_search) — при k = 2; A2 (bin/approx, вместе
@@ -32,7 +33,7 @@ APPROX_LIMIT = 600     # с на прогон приближённого алг�
 APPROX_KS = {'iin': (2, 3, 4, 5), 'csw': (2,), 'csw_gpu': (2,), 'a1': (3,), 'a2': (3,), 'nle': ()}
 BOUNDS_LIMIT = 600     # с на упаковку P3 и взвешенную оценку Ут.4
 LP_LIMIT = 7200        # с на пару (instance, k): ЛП+ с неравенствами для множеств U решается до 2725 с
-EXACT_LIMIT = 600
+EXACT_LIMIT = 3600     # с; до 2026-12-03 было 600, нерешённые за 600 с пары пересчитаны с новым лимитом
 PBILS_LIMIT = 3600
 PBILS_WARMUP_RUNS = 1  # первый прогон отбрасывается: в него входит создание контекста CUDA
 PBILS_RUNS = 3
@@ -90,11 +91,11 @@ def mode_gen(args):
     for inst in selected(args):
         if inst['family'] == 'real':
             continue
-        if inst['family'].startswith('planted'):
+        if 'c' in inst:  # зашумлённый кластерный граф
             if inst['name'] in planted_done and os.path.exists(inst['path']):
                 continue
-            from planted import generate
-            flips = generate(inst['path'], inst['n'], inst['c'], inst['q'])
+            from planted import PLANTED_SEED, generate
+            flips = generate(inst['path'], inst['n'], inst['c'], inst['q'], inst.get('seed', PLANTED_SEED))
             if inst['name'] not in planted_done:
                 append(planted_path, {'instance': inst['name'], 'family': inst['family'], 'n': inst['n'],
                                       'c': inst['c'], 'q': inst['q'], 'f_planted': flips})
@@ -104,7 +105,7 @@ def mode_gen(args):
             continue
         os.makedirs(os.path.dirname(inst['path']), exist_ok=True)
         subprocess.run([exe('cc_cpu'), '--n', str(inst['n']), '--density', str(inst['p']), '--graph-seed',
-                        str(GNP_SEED), '--save-graph', inst['path'], '--k', '2', '--iters', '1'], check=True,
+                        str(inst.get('seed', GNP_SEED)), '--save-graph', inst['path'], '--k', '2', '--iters', '1'], check=True,
                        capture_output=True)
         print('graph', inst['name'], flush=True)
 
@@ -151,8 +152,8 @@ def mode_approx(args):
     wanted = args.algorithms.split(',')
     size = sizes()
     # (семейство, k, алгоритм) → наименьшее n, при котором алгоритм не уложился в лимит. На G(n, p) дальше по
-    # цепочке он не запускается. На реальных графах N¹ₖ при k ≤ 3 запускается всегда (как в первых замерах),
-    # остальные алгоритмы пропускают графы больше этого n.
+    # цепочке он не запускается. На реальных графах N¹ₖ при k ≤ 3 и наши CSW и A2 запускаются всегда, A1 и CSW на
+    # GPU пропускают графы больше этого n. Повторные графы (replica) запускаются все.
     stalled = {}
     for r in done.values():
         if r['status'] in ('timeout', 'skipped'):
@@ -166,10 +167,14 @@ def mode_approx(args):
                     continue
                 chain = (inst['family'], k, alg)
                 base = {'instance': inst['name'], 'family': inst['family'], 'k': k, 'algorithm': alg}
-                if inst['family'] != 'real':
+                if inst.get('replica'):
+                    skip = False
+                elif inst['family'] != 'real':
                     skip = chain in stalled
                 elif alg == 'iin':
                     skip = chain in stalled and k >= 4
+                elif alg in ('csw', 'a2'):
+                    skip = False
                 else:
                     skip = size(inst) > stalled.get(chain, float('inf'))
                 if skip:
@@ -264,7 +269,8 @@ def mode_lp(args):
 
 def mode_exact(args):
     path = os.path.join(RESULTS, 'exact.jsonl')
-    done = {(r['instance'], r['k']) for r in load(path)}
+    # пересчитываются пары, которые не решены и остановлены по меньшему лимиту
+    done = {(r['instance'], r['k']) for r in load(path) if r['optimal'] or r['seconds'] >= EXACT_LIMIT - 1}
     size = sizes()
     jobs = [(inst, k) for inst in selected(args) if size(inst) <= EXACT_MAX_N for k in inst['ks']]
     part, parts = map(int, args.part.split('/'))
@@ -308,15 +314,15 @@ def mode_pbils(args):
     for inst, k in jobs:
         if (inst['name'], k) in done or not claim(inst, k):
             continue
-        narrow = size(inst) <= NARROW_MAX_N
-        runs = PBILS_WARMUP_RUNS + PBILS_RUNS if narrow else 1
+        # на всех графах одинаково: первый прогон отбрасывается, по остальным PBILS_RUNS — среднее, наименьшее и время
+        runs = PBILS_WARMUP_RUNS + PBILS_RUNS
         cmd = [exe('cc_gpu'), inst['flag'], inst['path'], '--k', str(k), '--seed', '1', '--runs', str(runs),
                '--time-limit', str(PBILS_LIMIT)] + PBILS_FLAGS
         out = subprocess.run(pinned(cmd, args.cores), capture_output=True, text=True, env=env)
         if out.returncode != 0:
             raise RuntimeError(out.stderr)
         all_runs = parse_runs(out.stdout)
-        measured = all_runs[PBILS_WARMUP_RUNS:] if narrow else all_runs
+        measured = all_runs[PBILS_WARMUP_RUNS:]
         f = [r['f'] for r in measured]
         append(path, {'instance': inst['name'], 'family': inst['family'], 'k': k, 'card': args.card,
                       'flags': PBILS_FLAGS, 'runs': all_runs, 'f_mean': sum(f) / len(f), 'f_min': min(f),

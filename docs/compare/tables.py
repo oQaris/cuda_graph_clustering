@@ -7,19 +7,24 @@ import math
 import os
 import sys
 
-from instances import EXACT_MAX_N, GNP_DENSITIES, GNP_KS, LP_MAX_N, REAL_GROUPS, RESULTS, ROOT, gnp_name, instances
+from instances import (COMPARE_SET, EXACT_MAX_N, GNP_DENSITIES, GNP_KS, LP_MAX_N, REAL_GROUPS, RESULTS, ROOT,
+                       gnp_name, instances)
+from run import PBILS_RUNS
 
 TABLES = os.path.join(ROOT, 'docs', 'compare', 'article', 'tables')
 GNP_MAIN = (100, 200, 500, 1000, 2000, 5000, 10000)
 GNP_SMALL = (20, 30, 40)
 PREV_KEYS = ('edges', 'mis', 'subset', 'p3', 't_delta', 'weighted', 'stars', 'stars_k', 'lp', 'lp_plus')
-# Спектральные оценки (docs/compare/spectral_bounds.py): Доната и Хоффмана и через матрицу знаков.
-BOUND_KEYS = PREV_KEYS + ('dh', 'spec')
-# Оценки статьи: через подмножество вершин (она не меньше оценки через число рёбер), упаковка цепей, ЛП+, Доната и
-# Хоффмана, через матрицу знаков. Лучшая оценка L — наибольшая из них или OPT; collect проверяет, что на G(n, p) и
-# графах реальных систем она равна наибольшей из всех оценок BOUND_KEYS.
-LB_KEYS = ('subset', 'p3', 'lp_plus', 'dh', 'spec')
-# Столбцы табл. tab:bounds и tab:boundsreal (приложение): пять оценок статьи
+# Спектральная оценка через матрицу знаков со сдвигом диагонали (docs/compare/sign_shift.py)
+BOUND_KEYS = PREV_KEYS + ('spec',)
+# Оценки статьи: через подмножество вершин (она не меньше оценки через число рёбер), упаковка цепей, ЛП+, через
+# матрицу знаков. Лучшая оценка L — наибольшая из них или OPT; collect проверяет, что на G(n, p) и графах реальных
+# систем она равна наибольшей из всех оценок BOUND_KEYS. Оценка Доната и Хоффмана (dh, spectral_bounds.py) в статью не
+# входит: collect проверяет, что она больше L только на city_roads_l и не больше чем на 1, а check_connectivity_bound —
+# что там она не больше оценки (eq:conn) через связность графа (текст п. sec:spectral).
+LB_KEYS = ('subset', 'p3', 'lp_plus', 'spec')
+DH_ABOVE_L = {'city_roads_l'}
+# Столбцы табл. tab:bounds и tab:boundsreal (приложение): четыре оценки статьи
 TABLE_KEYS = LB_KEYS
 BOUNDS_FIG_K = 3  # k на рис. bounds_gnp и bounds_time (docs/compare/plot_bounds.py)
 
@@ -109,8 +114,11 @@ def collect():
         if name.startswith('pbils') and name.endswith('.jsonl'):
             for x in load(name[:-6]):
                 r = row(x['instance'], x['k'])
+                # учтённые запуски — последние PBILS_RUNS (первый из четырёх отбрасывается, run.py)
+                measured = x['runs'][-PBILS_RUNS:]
                 r.update(pbils_f=x['f_mean'], pbils_fmin=x['f_min'], pbils_fmax=x['f_max'], pbils_t=x['seconds_mean'],
-                         pbils_iters=x['iters_mean'])
+                         pbils_iters=x['iters_mean'], pbils_tmax=max(run['seconds'] for run in measured),
+                         pbils_times=[run['seconds'] for run in measured])
     for x in load('spectral'):
         r = row(x['instance'], x['k'])
         r['spectral_f'] = x['f']
@@ -135,7 +143,8 @@ def collect():
         assert x['instance'] in certified, f'λ₁(J + Diag z) не подтверждено: {x["instance"]}'
         for k, b in x['k'].items():
             r = row(x['instance'], int(k))
-            assert b['sign'] == r['spec0'], (x['instance'], k)
+            # spectral_bounds.jsonl (spec0) на повторных графах не считается
+            assert COMPARE_SET == 'replicas' or b['sign'] == r['spec0'], (x['instance'], k)
             r.update(spec=b['shift'], spec_t=x['seconds'], spec_method=x['method'])
     for r in rows.values():
         # CSW на GPU [BR26] — тот же алгоритм: его значение берётся, если версия на CPU не уложилась в лимит
@@ -157,6 +166,9 @@ def collect():
                 raise AssertionError(f'L по оценкам LB_KEYS меньше наибольшей оценки ({above}): {r}')
             print(f'предупреждение: {r["instance"]}, k = {r["k"]}: оценки {above} больше L = {r["lb"]}',
                   file=sys.stderr)
+        # оценка Доната и Хоффмана больше L только на графах DH_ABOVE_L и не больше чем на 1
+        if r.get('dh') is not None and r['lb'] is not None and r['dh'] > r['lb']:
+            assert r['instance'] in DH_ABOVE_L and r['dh'] - r['lb'] <= 1, (r['instance'], r['k'], r['dh'], r['lb'])
         r['lb_by'] = ','.join(key for key in BOUND_KEYS if r.get(key) is not None and r.get(key) == r['lb'])
         algs = [a for a in APPROX_BY_K.get(r['k'], ()) if r.get(a + '_f') is not None]
         r['approx_f'] = min((r[a + '_f'] for a in algs), default=None)
@@ -197,7 +209,8 @@ def up(x, digits):
     return math.ceil(round(x * scale, 6)) / scale
 
 
-def sec(t, ceil=False):
+def sec(t, ceil=False, floor=False):
+    # ceil и floor — для концов диапазонов в тексте («не больше …», «от …»)
     if t is None:
         return '---'
     if t < 0.01:
@@ -205,6 +218,8 @@ def sec(t, ceil=False):
     digits = 2 if t < 10 else 1 if t < 100 else 0
     if ceil:
         t = up(t, digits)
+    if floor:
+        t = -up(-t, digits)
     return f'{t:.{digits}f}'.replace('.', '{,}')
 
 
@@ -387,11 +402,36 @@ def b_k(n, k):
     return r * math.comb(q + 1, 2) + (k - r) * math.comb(q, 2)
 
 
+def check_connectivity_bound(rows):
+    # Оценка (eq:conn) для связного графа: OPT ≥ min по t от 1 до k величины B_t(n) − m + 2(t − 1). Она больше оценки
+    # через число рёбер не более чем на 2(k − 1) и в L не входит (п. sec:spectral). Проверки: она нигде не доказала бы
+    # оптимальность, которую не доказывает L; графы DH_ABOVE_L связны, и на них она не меньше оценки Доната и Хоффмана.
+    import numpy as np
+    from scipy.sparse import coo_matrix
+    from scipy.sparse.csgraph import connected_components
+    from check_sign_shift import read_graph
+    for r in rows.values():
+        if None not in (r.get('edges'), r.get('lb'), r.get('ub')):
+            assert r['edges'] + 2 * (r['k'] - 1) < r['ub'] or r['lb'] == r['ub'], (r['instance'], r['k'])
+    for inst in instances():
+        if inst['name'] not in DH_ABOVE_L:
+            continue
+        n, e = read_graph(inst)
+        adj = coo_matrix((np.ones(len(e)), (e[:, 0], e[:, 1])), shape=(n, n))
+        assert connected_components(adj, directed=False)[0] == 1, inst['name']
+        for r in rows.values():
+            if r['instance'] == inst['name'] and r.get('dh') is not None and r['dh'] > r['lb']:
+                assert r['dh'] <= min(b_k(n, t) - len(e) + 2 * (t - 1) for t in range(1, r['k'] + 1)), r['k']
+
+
 def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     # Числа раздела «Вычислительный эксперимент»: gnp — G(n, p) от 100 вершин, roads — графы дорог и транспортных сетей.
-    def span(values, fmt, word):
-        out[word + 'Min'] = fmt(min(values)) if values else '---'
-        out[word + 'Max'] = fmt(max(values)) if values else '---'
+    def span(values, digits, word):
+        # диапазон в тексте округляется наружу: нижний конец вниз, верхний вверх, digits знаков после запятой
+        def fmt(x):
+            return f'{x:.{digits}f}'.replace('.', '{,}')
+        out[word + 'Min'] = fmt(-up(-min(values), digits)) if values else '---'
+        out[word + 'Max'] = fmt(up(max(values), digits)) if values else '---'
 
     def one(x):
         return f'{x:.1f}'.replace('.', '{,}')
@@ -402,39 +442,104 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     # N¹ₖ против PBILS на графах реальных систем: во сколько раз значение больше (текст: больше на всех графах)
     iin = [r['iin_f'] / r['pbils_f'] for r in real if r.get('iin_f') is not None and r.get('pbils_f')]
     assert all(x > 1 for x in iin)
-    span(iin, dec3, 'RealIinP')
+    span(iin, 3, 'RealIinP')
     # (f − L)/m для CSW и A3 и для PBILS на графах дорог, где получены решения CSW и A3
     for k, word_k in ((2, 'Two'), (3, 'Three')):
         ls = LS_ALGO[k]
         rd = [r for r in roads if r['k'] == k and r.get(ls + '_f') is not None and r.get('lb') is not None]
         for key, word in ((ls, ALGO_WORDS[ls]), ('pbils', 'Pbils' + word_k)):
-            span([(r[key + '_f'] - r['lb']) / r['m'] for r in rd], dec3, 'RoadGap' + word)
-    # Время: спуск LS₃ в A3, N¹₂, CSW и A3 против PBILS, CSW на GPU против PBILS на той же карте. Выборки — G(n, p)
-    # и графы реальных систем.
+            span([(r[key + '_f'] - r['lb']) / r['m'] for r in rd], 3, 'RoadGap' + word)
+    # Время: спуск LS₃ в A3 и CSW против PBILS — по графам реальных систем (п. sec:real); N¹₂ — по G(n, p) и графам
+    # реальных систем.
     main = [r for r in rows.values() if main_family(r)]
-    ls3 = [r['a3_t'] - r['a2_t'] for r in main if r.get('a3_t') is not None and r.get('a2_t') is not None]
+    ls3 = [r['a3_t'] - r['a2_t'] for r in real if r['n'] >= 2708 and r.get('a3_t') is not None
+           and r.get('a2_t') is not None]
     out['LsThreeMaxTime'] = sec(max(ls3, default=None), ceil=True)
+    # на сколько процентов процедура LS₃ уменьшила значение A2 (п. sec:gnp: G(n, p) от 100 вершин, где получено A3)
+    span([100 * (r['a2_f'] - r['a3_f']) / r['a2_f'] for r in gnp if r.get('a3_f') is not None
+          and r.get('a2_f') is not None], 2, 'LsThreeGain')
     out['IinTwoMaxTime'] = sec(max((r['iin_t'] for r in main if r['k'] == 2 and r.get('iin_t') is not None),
                                    default=None), ceil=True)
-    # графы от 1000 вершин, где запускалась наша реализация CSW (уложилась в лимит или превысила его)
+    # графы реальных систем от 1000 вершин, где запускалась наша реализация CSW (уложилась в лимит или превысила его)
     out['CswRunPairs'] = sum(r['k'] == 2 and r['n'] >= 1000 and r.get('csw_status') in ('ok', 'timeout')
-                             for r in main)
+                             for r in real)
+    out['CswDonePairs'] = sum(r['k'] == 2 and r['n'] >= 1000 and r.get('csw_status') == 'ok' for r in real)
+    # среднее время PBILS меньше времени нашей CSW (check_experiment_claims); графы, где часть учтённых запусков
+    # PBILS длилась дольше CSW, текст называет отдельно
+    count = {1: 'один из трёх запусков PBILS длился', 2: 'два из трёх запусков PBILS длились',
+             3: 'все три запуска PBILS длились'}
+    close = [r for r in real if r['k'] == 2 and r['n'] >= 1000 and r.get('csw_status') == 'ok'
+             and r['pbils_tmax'] >= r['csw_t']]
+    assert all(len(r['pbils_times']) == 3 for r in close)
+
+    def less(r):
+        x = 100 * (1 - r['pbils_t'] / r['csw_t'])  # «меньше на …», поэтому вниз
+        return str(math.floor(x)) if x >= 1 else f'{math.floor(10 * x) / 10:.1f}'.replace('.', '{,}')
+    out['CswSlowRunsNote'] = ''.join(
+        f", но на {r['instance'].replace('_', chr(92) + '_')} {count[sum(t >= r['csw_t'] for t in r['pbils_times'])]}"
+        f" дольше CSW, а среднее время меньше на {less(r)}\\,\\%" for r in close)
     span([r['csw_t'] / r['pbils_t'] for r in real if r['k'] == 2 and r.get('csw_t') and r.get('pbils_t')
-          and r['n'] >= 33227], one, 'CswPbilsReal')
+          and r['n'] >= 33227], 1, 'CswPbilsReal')
     span([r[LS_ALGO[r['k']] + '_t'] / r['pbils_t'] for r in gnp if r['k'] in LS_ALGO and r['n'] >= 1000
-          and r.get(LS_ALGO[r['k']] + '_t') and r.get('pbils_t')], lambda x: f'{x:.0f}', 'GnpLsTime')
-    gp = [r['csw_gpu_t'] / r['pbils_t'] for r in main if r.get('csw_gpu_t') and r.get('pbils_t')
+          and r.get(LS_ALGO[r['k']] + '_t') and r.get('pbils_t')], 0, 'GnpLsTime')
+    gp = [r['csw_gpu_t'] / r['pbils_t'] for r in real if r.get('csw_gpu_t') and r.get('pbils_t')
           and r['n'] >= 1000]
-    out['CswGpuPbilsMin'] = one(min(gp)) if gp else '---'
-    out['CswGpuPbilsMax'] = f'{max(gp):.0f}' if gp else '---'
+    out['CswGpuPbilsMin'] = one(-up(-min(gp), 1)) if gp else '---'
+    out['CswGpuPbilsMax'] = f'{math.ceil(max(gp))}' if gp else '---'
+    # «в 3,1–63 раза»: слово согласуется с верхним концом диапазона
+    hi = math.ceil(max(gp)) if gp else 0
+    out['CswGpuPbilsTimes'] = 'раза' if hi % 10 in (2, 3, 4) and hi % 100 not in (12, 13, 14) else 'раз'
     a3t = [r for r in real if r['k'] == 3 and r.get('a3_t') is not None and r.get('pbils_t') and r['n'] >= 2708]
     out['RealAThreeTimePairs'] = len(a3t)
     out['RealAThreeFaster'] = sum(r['a3_t'] < r['pbils_t'] for r in a3t)
-    # Пары внутри кластеров против рёбер при k = 2 (нижний конец диапазона — вниз: «больше m в … раз»);
+    # графы дорог при k = 3: на скольких A3 быстрее PBILS (значение A3 там меньше, check_experiment_claims)
+    ra3 = [r for r in a3t if r in roads]
+    fast = sum(r['a3_t'] < r['pbils_t'] for r in ra3)
+    where = f'всех {len(ra3)} графах' if fast == len(ra3) else f'{fast} из {len(ra3)} графов'
+    out['RoadAThreeNote'] = (f', в том числе на {where} дорог и транспортных сетей, где значение A3 к тому же'
+                             ' меньше') if fast else ''
+    # пример графа дорог при k = 2: на сколько значения спектрального деления, CSW и PBILS больше L; разность значений
+    # PBILS и спектрального деления — нижняя граница того, на сколько решение PBILS хуже оптимального
+    ex = next(r for r in roads if r['instance'] == 'osm_spb' and r['k'] == 2)
+    out.update(ExRoadSpecGap=num(ex['spectral_f'] - ex['lb']), ExRoadCswGap=num(ex['csw_f'] - ex['lb']),
+               ExRoadPbilsGap=num(ex['pbils_f'] - ex['lb']), ExRoadPbilsExcess=num(ex['pbils_f'] - ex['spectral_f']))
+    assert ex['spectral_f'] < ex['csw_f'] < ex['pbils_f']
+    assert all(round(x / ex['lb'], 3) == 1 for x in (ex['spectral_f'], ex['csw_f'], ex['pbils_f']))
+    # пары, где хотя бы один учтённый запуск PBILS длился дольше лимита приближённых алгоритмов 600 с, и алгоритмы,
+    # получившие там решение
+    over = [r for r in real if r.get('pbils_tmax') and r['pbils_tmax'] > 600]
+    out['PbilsOverCount'] = len(over)
+    out['PbilsOverList'] = ', '.join(f"{r['instance'].replace('_', chr(92) + '_')} при $k={r['k']}$" for r in over)
+    ls_over = [r for r in over if r.get(LS_ALGO.get(r['k'], '') + '_f') is not None]
+    if not ls_over:
+        out['PbilsOverNote'] = '; на этих парах CSW и A3 не получили решений'
+    else:
+        # там, где и PBILS дольше 600 с, и CSW или A3 уложился в лимит, его значение меньше значения PBILS
+        assert all(r[LS_ALGO[r['k']] + '_f'] < r['pbils_f'] for r in ls_over)
+        names = ' и '.join(sorted({LS_ALGO[r['k']].upper() for r in ls_over}))
+        out['PbilsOverNote'] = (f'; из них {names} получил решение только на ' + ', '.join(
+            f"{r['instance'].replace('_', chr(92) + '_')} при $k={r['k']}$" for r in ls_over)
+            + ', и оно лучше решения PBILS')
+    # графы от 148 801 вершины (city_reviews и больше): где CSW (k = 2) и A2 (k = 3) уложились в лимит; A1 там не
+    # запускался (превысил лимит на меньшем графе)
+    big = [r for r in real if r['n'] >= 148801]
+    assert all(r.get('a1_status') in (None, 'skipped') for r in big)
+    done = {alg: [r['instance'].replace('_', chr(92) + '_') for r in big if r.get(alg + '_status') == 'ok']
+            for alg in ('csw', 'a2')}
+    # продолжение фразы «Из графов от 148 801 вершины …»
+    if not done['csw'] and not done['a2']:
+        out['RealBigApproxNote'] = 'CSW и A2 не уложились в лимит ни на одном'
+    else:
+        # «в лимит» — только в первой части: «CSW не уложился в лимит ни на одном, A2 уложился только на …»
+        out['RealBigApproxNote'] = ', '.join(
+            f'{name} {"не уложился в лимит ни на одном" if not done[alg] else "уложился в лимит только на " + ", ".join(done[alg])}'
+            .replace(' в лимит', '' if i else ' в лимит')
+            for i, (alg, name) in enumerate((('csw', 'CSW'), ('a2', 'A2'))))
+    # Пары внутри кластеров против рёбер: B_k(n)/m по всем парам (G, k) от 2708 вершин, концы наружу;
     # спектральное деление против CSW и доля рёбер между его частями
-    pe = [b2(r['n']) / r['m'] for r in real if r['k'] == 2 and r['n'] >= 2708]
+    pe = [b_k(r['n'], r['k']) / r['m'] for r in real if r['n'] >= 2708]
     out['RealPairEdgeMin'] = whole(math.floor(min(pe))) if pe else '---'
-    out['RealPairEdgeMax'] = whole(max(pe)) if pe else '---'
+    out['RealPairEdgeMax'] = whole(math.ceil(max(pe))) if pe else '---'
     sc = [r for r in real if r['k'] == 2 and r.get('spectral_f') is not None and r.get('csw_f') is not None]
     out['SpectralCswPairs'] = len(sc)
     out['SpectralCswBetter'] = sum(r['spectral_f'] < r['csw_f'] for r in sc)
@@ -464,16 +569,31 @@ def write_numbers_spectral(rows, out, gnp, real, dec3):
     out['GainShareMax'] = two(up(max(gain), 2)) if gain else '---'
     # Графы реальных систем от 2708 вершин: при z = 0 оценка утв. pr:sign меньше оценки через число рёбер на величину
     # от SignRealBelowEdgesMin·m до SignRealBelowEdgesMax·m; с подбором z она не меньше оценки через число рёбер на всех
-    # таких парах, кроме графов city_roads_l и osm_moscow_service
+    # таких парах, кроме перечисленных в RealSignBelowEdgesNote (продолжение фразы текста)
     big = [r for r in real if r['n'] >= 2708]
     below = [(r['edges'] - r['spec0']) / r['m'] for r in big]
     assert min(below) > 0, 'оценка утв. pr:sign при z = 0 не меньше оценки через число рёбер на графе от 2708 вершин'
     out['SignRealBelowEdgesMin'] = two(-up(-min(below), 2))
     out['SignRealBelowEdgesMax'] = f'{up(max(below), 1):.1f}'.replace('.', '{,}')
-    assert sorted({r['instance'] for r in big if r['spec'] < r['edges']}) == ['city_roads_l', 'osm_moscow_service']
+    under = sorted({r['instance'] for r in big if r['spec'] < r['edges']})
+    tail = '' if not under else ', кроме ' + ' и '.join(name.replace('_', '\\_') for name in under)
+    out['RealSignBelowEdgesNote'] = (', а с подобранным $z$ она не меньше оценки~\\eqref{eq:edges} на всех этих графах'
+                                     + tail)
     # G(n, p) от 1000 вершин: во сколько раз среднее значение случайного разбиения больше значения PBILS («не более
     # чем в … раза», поэтому вверх)
     out['RandRatioMax'] = dec3(up(max(fbar(r) / r['pbils_f'] for r in gnp if r['n'] >= 1000), 3))
+    # Цена оценки через матрицу знаков (В2): время с подбором z на графах реальных систем; на G(n, p) от 1000 вершин
+    # подбор z поднимает её не более чем на GnpShiftGainMax % значения PBILS; на графах дорог и транспортных сетей L
+    # больше оценки через число рёбер не более чем на RoadLbEdgesMax·m
+    out['TimeSignRealMax'] = sec(max(r['spec_t'] for r in real), ceil=True)
+    # проверка положительной определённости X − σI (check_sign_shift.py) во время оценки не входит: наибольшее время
+    worst = max(load('sign_shift_cert'), key=lambda c: c['seconds'])
+    out['CertTimeMax'] = num(math.ceil(worst['seconds']))
+    out['CertTimeMaxGraph'] = worst['instance'].replace('_', chr(92) + '_')
+    shift_gain = [100 * (r['spec'] - r['spec0']) / r['pbils_f'] for r in gnp if r['n'] >= 1000]
+    out['GnpShiftGainMax'] = f'{up(max(shift_gain), 2):.2f}'.replace('.', '{,}')
+    roads = [r for r in real if r['instance'].startswith(('osm_', 'gtfs_', 'city_roads'))]
+    out['RoadLbEdgesMax'] = f'{up(max((r["lb"] - r["edges"]) / r["m"] for r in roads), 4):.4f}'.replace('.', '{,}')
 
     # Утверждения текста, которые названы перечислением графов и k: проверка, что данные их не опровергают.
     def pairs(sel):
@@ -502,7 +622,7 @@ def write_numbers_bounds_fig(rows, out):
     out['BoundsFigK'] = BOUNDS_FIG_K
     out['SignNinetyFiveN'] = threshold([r for r in gnp if r['k'] == BOUNDS_FIG_K])
     out['SignNinetyFiveNAll'] = threshold(gnp)
-    for key, word in (('subset', 'Subset'), ('p3', 'PThree'), ('dh', 'Dh'), ('spec', 'Sign')):
+    for key, word in (('subset', 'Subset'), ('p3', 'PThree'), ('spec', 'Sign')):
         out[f'Time{word}Max'] = sec(max((r[key + '_t'] for r in gnp if r.get(key + '_t') is not None), default=None),
                                     ceil=True)
     # оценка через матрицу знаков без подбора z (z = 0): наибольшее время
@@ -575,11 +695,16 @@ def write_numbers_bounds_text(rows, out):
     assert all(r['pbils_f'] == r['pbils_fmin'] == r['csw_f'] for r in tight if r['k'] == 2)
     assert all(r.get('opt') == r['lp_plus'] for r in tight if r['k'] > 2)
     big = [r for r in real if r['n'] > LP_MAX_N]
-    assert pairs(r for r in big if 'spec' not in best5(r)[1]) == \
-        [('city_roads_l', 2), ('city_roads_l', 3), ('osm_moscow_service', 2), ('osm_moscow_service', 3),
-         ('wiki_talk_ru', 3)], pairs(r for r in big if 'spec' not in best5(r)[1])
-    out['RealSpecBestPairs'] = sum('spec' in best5(r)[1] for r in big)
+    # пары, где матрица знаков не наибольшая: на всех наибольшая — оценка через подмножество вершин (текст)
+    other = [r for r in big if 'spec' not in best5(r)[1]]
+    assert all('subset' in best5(r)[1] for r in other), pairs(other)
+    out['RealSpecBestPairs'] = len(big) - len(other)
     out['RealBigPairs'] = len(big)
+    by_graph = {}
+    for name, k in pairs(other):
+        by_graph.setdefault(name, []).append(k)
+    out['RealSpecOtherList'] = '(' + ', '.join(
+        f'{name.replace("_", chr(92) + "_")} при $k={",".join(map(str, ks))}$' for name, ks in by_graph.items()) + ')'
     big = [r for r in real if r['n'] >= 2708]
     out['RealLbEdgesMax'] = dec3(up(max((r['lb'] - r['edges']) / r['m'] for r in big), 3))
 
@@ -610,14 +735,14 @@ def check_experiment_claims(rows):
     for r in main:
         if r['k'] == 2 and r['n'] >= 1000 and r.get('csw_status') == 'ok':
             assert r['pbils_t'] < r['csw_t'], r['instance']
-        if r['k'] == 2 and r['n'] >= 1000 and r.get('csw_status') == 'timeout':
-            assert r['pbils_t'] < 600, r['instance']
-        if r.get('csw_gpu_t') is not None:
-            assert r['pbils_t'] < r['csw_gpu_t'], r['instance']
+        if r.get('csw_gpu_t') is not None:  # и каждый учтённый запуск PBILS короче
+            assert r['pbils_tmax'] < r['csw_gpu_t'], r['instance']
         if r.get('csw_gpu_status') == 'timeout':
             assert r['pbils_t'] < 600, r['instance']
-    assert all(r.get(a + '_status') != 'ok' for r in real if r['n'] >= 148801 for a in ('csw', 'a1', 'a2'))
+    # наши CSW и A2 запускались на всех графах реальных систем (п. sec:setup)
+    assert all(r.get({2: 'csw', 3: 'a2'}[r['k']] + '_status') in ('ok', 'timeout') for r in real if r['k'] in (2, 3))
     assert all(r.get('pbils_f') is not None for r in main)
+    check_connectivity_bound(rows)
 
 
 def write_numbers(rows):
@@ -667,12 +792,23 @@ def write_numbers(rows):
         lo = num_text(min(done.values())) if done else '---'
         hi = num_text(max(done.values())) if done else '---'
         out[f'MaxN{word}'] = f'${lo}$' if lo == hi else f'${lo}$--${hi}$'
-    out['PbilsMaxTimeGnp'] = sec(max((r['pbils_t'] for r in gnp if r.get('pbils_t')), default=None), ceil=True)
+    # самый долгий учтённый запуск PBILS на G(n, p)
+    out['PbilsMaxTimeGnp'] = sec(max((r['pbils_tmax'] for r in gnp if r.get('pbils_tmax')), default=None), ceil=True)
     real = [r for r in rows.values() if r['family'] == 'real']
     roads = [r for r in real if r['instance'].startswith(('osm_', 'gtfs_', 'city_roads')) and r.get('pbils_f')]
     per_k = [r['iin_f'] / r['pbils_f'] / r['k'] for r in roads if r.get('iin_f') is not None]
-    out['RoadNPkMin'] = dec3(min(per_k)) if per_k else '---'
-    out['RoadNPkMax'] = dec3(max(per_k)) if per_k else '---'
+    out['RoadNPkMin'] = dec3(-up(-min(per_k), 3)) if per_k else '---'
+    out['RoadNPkMax'] = dec3(up(max(per_k), 3)) if per_k else '---'
+    # наибольшая степень вершин на графах дорог и транспортных сетей (текст: первые k − 1 кластеров N¹ₖ малы)
+    from check_sign_shift import read_graph
+    import numpy as np
+    road_names = sorted({r['instance'] for r in roads})
+    degree = 0
+    for inst in instances():
+        if inst['name'] in road_names:
+            n, e = read_graph(inst)
+            degree = max(degree, int(np.bincount(e.ravel(), minlength=n).max()))
+    out['RoadMaxDegree'] = degree
     for k, word in ((2, 'Two'), (3, 'Three'), (5, 'Five')):
         sel = [r for r in real if r['k'] == k]
         out[f'RealPairs{word}'] = len(sel)
@@ -689,9 +825,10 @@ def write_numbers(rows):
     spec = [r for r in real if r['k'] == 2 and r.get('spectral_f') is not None and r.get('pbils_f')]
     out['SpectralPairs'] = len(spec)
     out['SpectralBetter'] = sum(r['spectral_f'] < r['pbils_f'] for r in spec)
-    slow = [r for r in real if r.get('pbils_t') and r['pbils_t'] >= 3600]
-    out['PbilsLimitList'] = ', '.join(f"{r['instance'].replace('_', chr(92) + '_')} при $k={r['k']}$" for r in slow)
-    out['PbilsMaxTimeReal'] = sec(max((r['pbils_t'] for r in real if r.get('pbils_t')), default=None), ceil=True)
+    # самый долгий учтённый запуск PBILS на графах реальных систем; текст: по лимиту 3600 с ни один не остановлен
+    longest = max((r['pbils_tmax'] for r in real if r.get('pbils_tmax')), default=None)
+    assert longest is None or longest < 3600
+    out['PbilsMaxTimeReal'] = sec(longest, ceil=True)
     # Алгоритм с локальным поиском (CSW при k = 2, A3 при k = 3) против PBILS: число графов, где он лучше, и разность
     # (f − f_PBILS)/f_PBILS в процентах; на G(n, p) — графы от 100 вершин.
     def pct(x, ceil=False, floor=False):
@@ -758,7 +895,7 @@ def main():
     k3_real = [(name, name.replace('_', '\\_'), num(rows.get((name, 3), {}).get('n')))
                for names, _ in REAL_GROUPS.values() for name in names]
     table_k3(rows, k3_real, 'k3_real')
-    bound_items = [(gnp_name(n, p), f'{num(n)}, {pdec(p)}') for p in GNP_DENSITIES for n in (100, 1000, 10000)
+    bound_items = [(gnp_name(n, p), f'{num(n)}; {pdec(p)}') for p in GNP_DENSITIES for n in (100, 1000, 10000)
                    if (gnp_name(n, p), 2) in rows]
     table_bounds(rows, bound_items, 'bounds_gnp')
     real_small = [(name, name.replace('_', '\\_')) for name in REAL_GROUPS['small'][0] if (name, 2) in rows]

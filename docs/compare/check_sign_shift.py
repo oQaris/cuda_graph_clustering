@@ -19,7 +19,7 @@ import numpy as np
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
-from instances import instances  # noqa: E402
+from instances import RESULTS, instances  # noqa: E402
 
 
 def read_graph(inst):
@@ -139,7 +139,7 @@ def check_schur(n, e, z, sig, h):
 def main():
     name, modes = sys.argv[1], sys.argv[2].split(',')
     h = int(sys.argv[3]) if len(sys.argv) > 3 else 0
-    with open(os.path.join(ROOT, 'docs', 'data', 'compare', 'sign_shift.jsonl'), encoding='utf-8') as fh:
+    with open(os.path.join(RESULTS, 'sign_shift.jsonl'), encoding='utf-8') as fh:
         row = next(r for r in map(json.loads, fh) if r['instance'] == name)
     inst = next(i for i in instances() if i['name'] == name)
     t0 = time.time()

@@ -35,8 +35,8 @@ def write_matrix(path, adj):
     os.replace(tmp, path)
 
 
-def generate(path, n, c, q):
-    adj, labels, flips = planted_graph(n, c, q)
+def generate(path, n, c, q, seed=PLANTED_SEED):
+    adj, labels, flips = planted_graph(n, c, q, seed)
     write_matrix(path, adj)
     with open(path[:-4] + '.labels', 'w', newline='\n') as fh:
         fh.write('\n'.join(map(str, labels)) + '\n')
