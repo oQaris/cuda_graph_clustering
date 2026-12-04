@@ -20,11 +20,16 @@ def bisect(a):
     sizes = np.bincount(component)
     big = np.flatnonzero(component == sizes.argmax())
     b = a[big][:, big]
-    laplacian = sp.diags(np.asarray(b.sum(1)).ravel()) - b
+    laplacian = (sp.diags(np.asarray(b.sum(1)).ravel()) - b).tocsc()
     # Сдвиг-обращение около нуля: два наименьших собственных значения, второе — вектор Фидлера. Стартовый вектор с
-    # сидом: при близких собственных значениях от него зависит разрез.
+    # сидом: при близких собственных значениях от него зависит разрез. LU матрицы L − σI — с симметричным
+    # упорядочением MMD_AT_PLUS_A: упорядочение COLAMD, которое eigsh берёт по умолчанию, на графах от 10⁵ вершин
+    # давало такое заполнение, что разложение не кончалось за часы; значения на прежних графах те же.
+    sigma = -1e-3
+    lu = sla.splu((laplacian - sigma * sp.identity(len(big), format='csc')).tocsc(), permc_spec='MMD_AT_PLUS_A')
+    opinv = sla.LinearOperator(laplacian.shape, matvec=lu.solve, dtype=np.float64)
     start = np.random.default_rng(0).random(len(big))
-    values, vectors = sla.eigsh(laplacian, k=2, sigma=-1e-3, which='LM', v0=start)
+    values, vectors = sla.eigsh(laplacian, k=2, sigma=sigma, which='LM', v0=start, OPinv=opinv)
     order = big[np.argsort(vectors[:, np.argsort(values)[1]])]
     labels = np.full(n, -1)
     half = min(n // 2, len(big))

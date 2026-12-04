@@ -1,6 +1,7 @@
-# Рисунок для статьи: время счёта приближённых алгоритмов и PBILS на G(n, p) в зависимости от n, по панели на p.
-# Цвет и форма маркера — k; сплошная линия — N¹ₖ, пунктир — CSW (k = 2) и A3 (k = 3), штриховая — PBILS.
-# Точка — среднее время по графам набора параметров (tables.aggregate).
+# Рисунок для статьи: время счёта лучшего при данном k приближённого алгоритма (CSW при k = 2 и A3 при k = 3 на GPU,
+# N¹ₖ при k = 4, 5 на CPU; tables.APX) и PBILS на G(n, p) в зависимости от n, по панели на p. Цвет и форма маркера — k;
+# сплошная линия — приближённый алгоритм, штриховая — PBILS. Точка — среднее время по графам набора параметров
+# (tables.aggregate).
 #   python docs/compare/plot_time.py
 import os
 
@@ -15,8 +16,8 @@ from instances import GNP_DENSITIES, GNP_KS, ROOT  # noqa: E402
 OUT = os.path.join(ROOT, 'docs', 'compare', 'article', 'figures', 'time_gnp.pdf')
 COLORS = ('#2a78d6', '#eb6834', '#1baf7a', '#eda100')  # категориальная палитра, порядок слотов фиксирован
 MARKERS = ('o', 's', '^', 'D')
+LABELS = {2: '$k = 2$, CSW', 3: '$k = 3$, A3', 4: '$k = 4$, $\\mathrm{N}^1_4$', 5: '$k = 5$, $\\mathrm{N}^1_5$'}
 MIN_N = 100
-LS_TIME = {2: 'csw_t', 3: 'a3_t'}  # пунктир: CSW при k = 2, A3 при k = 3
 
 
 def main():
@@ -29,15 +30,11 @@ def main():
     for ax, p in zip(axes, GNP_DENSITIES):
         for i, k in enumerate(GNP_KS):
             sel = sorted((r for r in rows if r['p'] == p and r['k'] == k and r['n'] >= MIN_N), key=lambda r: r['n'])
-            approx = [(r['n'], r['iin_t']) for r in sel if r.get('iin_t')]
+            approx = [(r['n'], r['apx_t']) for r in sel if r.get('apx_t')]
             pbils = [(r['n'], r['pbils_t']) for r in sel if r.get('pbils_t')]
-            ls_key = LS_TIME.get(k)
-            ls = [(r['n'], r[ls_key]) for r in sel if ls_key and r.get(ls_key)]
             style = dict(color=COLORS[i], marker=MARKERS[i], markersize=4, linewidth=1.2)
             if approx:
                 ax.plot(*zip(*approx), linestyle='-', **style)
-            if ls:
-                ax.plot(*zip(*ls), linestyle=':', markerfacecolor='none', **style)
             if pbils:
                 ax.plot(*zip(*pbils), linestyle='--', markerfacecolor='white', **style)
         ax.set_xscale('log')
@@ -47,12 +44,10 @@ def main():
         ax.grid(True, which='major', color='#e4e4e0', linewidth=0.5)
         ax.set_axisbelow(True)
     axes[0].set_ylabel('время, с')
-    handles = [Line2D([], [], color=COLORS[i], marker=MARKERS[i], markersize=4, linewidth=1.2, label=f'$k = {k}$')
+    handles = [Line2D([], [], color=COLORS[i], marker=MARKERS[i], markersize=4, linewidth=1.2, label=LABELS[k])
                for i, k in enumerate(GNP_KS)]
-    handles += [Line2D([], [], color='#555555', linestyle='-', linewidth=1.2, label=r'$\mathrm{N}^1_k$'),
-                Line2D([], [], color='#555555', linestyle=':', linewidth=1.2, label='CSW, A3'),
-                Line2D([], [], color='#555555', linestyle='--', linewidth=1.2, label='PBILS')]
-    fig.legend(handles=handles, loc='lower center', ncol=7, frameon=False, bbox_to_anchor=(0.5, -0.02))
+    handles += [Line2D([], [], color='#555555', linestyle='--', linewidth=1.2, label='PBILS')]
+    fig.legend(handles=handles, loc='lower center', ncol=len(handles), frameon=False, bbox_to_anchor=(0.5, -0.02))
     fig.tight_layout(rect=(0, 0.08, 1, 1))
     os.makedirs(os.path.dirname(OUT), exist_ok=True)
     fig.savefig(OUT)

@@ -13,12 +13,12 @@ BIG_N = 1000  # графы, на которых оптимум не ищется
 FIG_N = 1000  # n на рис. planted (docs/compare/plot_planted.py)
 C_WORDS = {2: 'Two', 3: 'Three', 5: 'Five'}  # c в именах макросов
 N_WORDS = {1000: 'Thousand', 5000: 'FiveThousand'}
-ALGO_WORDS = (('csw', 'Csw'), ('a3', 'AThree'), ('iin', 'Iin'))
+ALGO_WORDS = (('csw_cuda', 'Csw'), ('a3_cuda', 'AThree'), ('iin', 'Iin'))
 
 
 def algorithms(c):
-    # приближённые алгоритмы при k = c: N¹ₖ и алгоритм с локальным поиском (CSW при k = 2, A3 при k = 3)
-    return ('iin',) + ((tables.LS_ALGO[c],) if c in tables.LS_ALGO else ())
+    # приближённый алгоритм при k = c (tables.APX): CSW при c = 2, A3 при c = 3 (оба на GPU), N¹ₖ при c ≥ 4
+    return (tables.APX.get(c, 'iin'),)
 
 
 def planted_rows(rows):
@@ -110,7 +110,9 @@ def span(out, word, values, fmt_min, fmt_max):
 # ---------- таблица ----------
 
 def table(sel):
-    # c, q, n, f_pl, OPT, L, L/f_pl; PBILS: f, t; CSW (c = 2) или A3 (c = 3): f, t; N¹ₖ: f, t
+    # c, q, n, f_pl, OPT, L, L/f_pl; лучший при k = c приближённый алгоритм (tables.APX): f, t; PBILS: f, t. При
+    # n ≤ EXACT_MAX_N средние по графам — с одним знаком: значения целые, графов пять, и среднее кратно 0,2, а округление
+    # до целого показывало f_pl = OPT = L при L/f_pl < 1
     lines = []
     prev = None
     for r in sel:
@@ -118,15 +120,16 @@ def table(sel):
         first_q = first_c or prev['q'] != r['q']
         if prev is not None and first_q:
             lines.append('\\midrule' if first_c else '\\addlinespace')
-        ls = tables.LS_ALGO.get(r['c'])
+
+        def val(x):
+            if x is None or r['n'] > instances.EXACT_MAX_N:
+                return tables.num(x)
+            g = len(instances.SEEDS)
+            assert abs(g * x - round(g * x)) < 1e-9 and 10 % g == 0, x  # один знак точен
+            return dec(x, 1)
         vals = [str(r['c']) if first_c else '', tables.pdec(r['q']) if first_q else '', tables.num(r['n']),
-                tables.num(r['f_pl']), tables.num(r.get('opt')), tables.num(r['lb']), dec(down(r['lb_fpl'], 4), 4),
-                tables.num(r['pbils_f']), tables.sec(r['pbils_t'])]
-        ls_time = tables.run_time(r, ls) if ls else '---'
-        if ls == 'a3' and r.get('a3_status') != 'ok' and r.get('a2_status') == 'timeout':
-            ls_time = '$>$600'  # A3 начинается с решения A2, а A2 не уложился в лимит
-        vals += [tables.num(r.get(ls + '_f')), ls_time] if ls else ['---', '---']
-        vals += [tables.num(r.get('iin_f')), tables.run_time(r, 'iin')]
+                val(r['f_pl']), val(r.get('opt')), val(r['lb']), dec(down(r['lb_fpl'], 4), 4),
+                val(r.get('apx_f')), tables.run_time(r, 'apx'), val(r['pbils_f']), tables.sec(r['pbils_t'])]
         lines.append(' & '.join(vals) + ' \\\\')
         prev = r
     return '\n'.join(lines) + '\n'
@@ -171,6 +174,9 @@ def numbers(sel):
     for n, word in N_WORDS.items():
         part = [err(r) for r in lb if r['n'] == n]
         out[f'PlantedErrMax{word}'] = pct(max(part)) if part else '---'
+    # заключение: при n = 5000 погрешность PBILS — доли процента; матрица знаков наибольшая почти всегда
+    assert max(err(r) for r in lb if r['n'] == 5000) < 1
+    assert sum(r.get('spec') == r['lb'] for r in lb) >= 0.85 * len(lb)
     # какая оценка даёт L: текст называет только матрицу знаков и упаковку цепей
     assert all(r['lb'] in (r.get('spec'), r.get('p3')) for r in lb), \
         [(r['instance'], r['lb_by']) for r in lb if r['lb'] not in (r.get('spec'), r.get('p3'))]
@@ -180,6 +186,9 @@ def numbers(sel):
     out['PlantedChainsBestQMax'] = tables.pdec(max(r['q'] for r in chains)) if chains else '---'
     # текст: на остальных графах (они есть) L даёт упаковка цепей
     assert not lb or out['PlantedSignBest'] < len(lb), 'L везде дала матрица знаков: текст об остальных графах устарел'
+    # рис. planted: при q ≥ 0,3 упаковка цепей меньше f_pl не менее чем на … % («не менее», поэтому вниз)
+    far = [100 * (r['f_pl'] - r['p3']) / r['f_pl'] for r in lb if r['q'] >= 0.3]
+    out['PlantedChainsGapMin'] = str(math.floor(min(far))) if far else '---'
 
     # n ≤ EXACT_MAX_N: оптимум против f_pl, PBILS против оптимума
     small = [r for r in sel if r['n'] <= instances.EXACT_MAX_N and 'exact_seconds' in r and r.get('f_pl') is not None
@@ -198,7 +207,12 @@ def numbers(sel):
     assert not known or below, 'OPT = f_pl на всех малых графах: текст устарел'
 
     # Приближённые алгоритмы: на графах с n ≥ BIG_N против f_pl, на малых против OPT; время и во сколько раз дольше
-    # PBILS (PBILS на графическом процессоре, алгоритмы на центральном)
+    # PBILS (PBILS, CSW и A3 на графическом процессоре)
+    def opt_text(found, total):
+        # «нашёл оптимум во всех 25 случаях» или «в 18 из 25 случаев»
+        return f'во всех {total} случаях' if found == total else f'в {found} из {total} случаев'
+
+    out['_thousand'] = [r['pbils_t'] for r in pb if r['n'] == 1000]  # PBILS при всех c
     for alg, word in ALGO_WORDS:
         part = [r for r in big if alg in algorithms(r['c']) and alg + '_status' in r]
         ok = [r for r in part if r[alg + '_status'] == 'ok']
@@ -208,28 +222,30 @@ def numbers(sel):
         sm = [r for r in known if alg in algorithms(r['c']) and r.get(alg + '_status') == 'ok']
         sm_opt = sum(r[alg + '_f'] == r['opt'] for r in sm)
         if alg == 'iin':
-            # текст: значения N¹ₖ больше f_pl в … раза; на малых графах N¹ₖ нашёл оптимум в … из … случаев
-            assert all(r['iin_f'] > r['f_pl'] for r in ok)
-            span(out, 'PlantedIinRatio', [r['iin_f'] / r['f_pl'] for r in ok], lambda x: dec(down(x, 2), 2),
-                 lambda x: dec(tables.up(x, 2), 2))
-            out['PlantedSmallIinPairs'] = len(sm)
-            out['PlantedSmallIinOpt'] = sm_opt
+            # текст: N¹₅ (c = 5) не уложился в лимит (правило п. sec:setup) ни на одном графе с n ≥ BIG_N; на малых
+            # графах нашёл оптимум в … из …
+            assert not ok, 'N¹₅ уложился в лимит на графе с n ≥ 1000: текст устарел'
+            out['PlantedSmallIinOptText'] = opt_text(sm_opt, len(sm))
             continue
         # текст: CSW и A3, где уложились в лимит, дали значение f_pl и считали дольше PBILS; на малых графах — оптимум
         # в … из … случаев
         assert equal == len(ok), (alg, equal, len(ok))
-        assert all(r[alg + '_t'] > r['pbils_t'] for r in ok if r.get('pbils_t')), alg
+        # время: на графах из 5000 вершин CSW и A3 дольше PBILS (диапазон «в … раз»), на графах из 1000 вершин время
+        # CSW, A3 и PBILS при всех c не больше PlantedThousandTimeMax
+        ok5 = [r for r in ok if r['n'] == 5000]
+        assert all(r[alg + '_t'] > r['pbils_t'] for r in ok5), alg
+        out.setdefault('_thousand', []).extend(max(r[alg + '_t'], r['pbils_t']) for r in ok if r['n'] == 1000)
         # текст: CSW (c = 2) и A3 (c = 3) получили решения на всех графах с n ≥ BIG_N
         assert len(ok) == len(part), alg
-        out[f'PlantedSmall{word}Pairs'] = len(sm)
-        out[f'PlantedSmall{word}Opt'] = sm_opt
-        if alg == 'csw':
+        out[f'PlantedSmall{word}OptText'] = opt_text(sm_opt, len(sm))
+        if alg == 'csw_cuda':
             out['PlantedCswEqual'] = equal  # заключение
-        span(out, f'Planted{word}Time', [r[alg + '_t'] for r in ok], lambda x: tables.sec(x, floor=True),
+        span(out, f'Planted{word}Time', [r[alg + '_t'] for r in ok5], lambda x: tables.sec(x, floor=True),
              lambda x: tables.sec(x, ceil=True))
-        speed = [r[alg + '_t'] / r['pbils_t'] for r in ok if r.get('pbils_t')]
+        speed = [r[alg + '_t'] / r['pbils_t'] for r in ok5]
         span(out, f'Planted{word}Speed', speed, times_lo, times_hi)
         out[f'Planted{word}SpeedTimes'] = tables.times_word(out[f'Planted{word}SpeedMax'])
+    out['PlantedThousandTimeMax'] = tables.sec(max(out.pop('_thousand')), ceil=True)
     return out
 
 

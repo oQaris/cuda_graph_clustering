@@ -7,83 +7,60 @@
 % таблицы на таких страницах прижимаются к верхнему краю, а не центрируются по высоте
 \makeatletter\setlength{\@fptop}{0pt}\makeatother
 
-% столбцы таблиц нижних оценок: четыре оценки раздела sec:bounds и наименьшее по запускам значение PBILS
-\newcommand{\boundsheader}[1]{%
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Нижние оценки на графах реальных систем до 1222 вершин и наименьшее по запускам значение $f_{\min}$ решения
+PBILS. Столбцы содержат оценки через подмножество вершин (утверждение~\ref{pr:subset}), упаковку цепей
+(утверждение~\ref{pr:p3}), ЛП+ (утверждение~\ref{pr:lpplus}) и оценку через матрицу знаков
+(утверждение~\ref{pr:sign}). ЛП+ решалась для графов не более чем из 120 вершин. Прочерк означает, что оценка не
+вычислялась}\label{tab:boundsreal}
 \begin{tabular}{lr rrrr r}
 \toprule
-#1 & $k$ & подмн. & цепи & ЛП+ & знаки & $f_{\min}$ \\
-\midrule}
-
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{Нижние оценки на случайных графах из 100, 1000 и $10\,000$ вершин и наименьшее по запускам значение
-$f_{\min}$ решения PBILS, средние по \Graphs{} графам. Столбцы
-содержат оценки через подмножество вершин (утверждение~\ref{pr:subset}), упаковку цепей
-(утверждение~\ref{pr:p3}), ЛП+ (утверждение~\ref{pr:lpplus}) и оценку через матрицу знаков
-(утверждение~\ref{pr:sign}). ЛП+ решалась для графов не более чем из 120 вершин.
-Прочерк означает, что оценка не вычислялась}\label{tab:bounds}
-\boundsheader{$n$; $p$}
-\tabin{tables/bounds_gnp.tex}
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{Нижние оценки на графах реальных систем до 1222 вершин и наименьшее по запускам значение $f_{\min}$
-решения PBILS. Столбцы те же, что в табл.~\ref{tab:bounds}. ЛП+ решалась для графов не более чем из 120 вершин.
-Прочерк означает, что оценка не
-вычислялась}\label{tab:boundsreal}
-\boundsheader{граф}
+граф & $k$ & подмн. & цепи & ЛП+ & знаки & $f_{\min}$ \\
+\midrule
 \tabin{tables/bounds_real.tex}
 \bottomrule
 \end{tabular}
 \end{table}
 
+% пояснение столбцов таблиц алгоритмов, общее для подписей
+\newcommand{\algnote}{Через $L$ обозначена наибольшая из вычисленных нижних оценок, а при известном оптимуме $L=\OPT$.
+Через $f$ и $t$ обозначены значение решения и время счёта. Приближённый алгоритм~--- CSW при $k=2$, A3 при $k=3$ (оба
+на графическом процессоре) и $\Nik$ при $k\ge4$. Для PBILS приведены средние по трём запускам. Запись <<$>$600>>
+означает остановку по лимиту (на случайных и зашумлённых кластерных графах~--- хотя бы на одном графе набора), значения
+$f$ тогда нет; прочерк в столбцах $f$ и $t$~--- что алгоритм не запускался, так как не уложился в лимит на меньших
+графах (п.~\ref{sec:setup})}
+
 \begin{table}[p]
-\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
 \caption{Значения и время счёта на зашумлённых кластерных графах ($n$ вершин, $c$ кластеров, каждая пара вершин
-изменена с вероятностью $q$), $k=c$, средние по \Graphs{} графам. Через $f_{\mathrm{pl}}$ обозначено значение посаженного разбиения,
-$\OPT\le f_{\mathrm{pl}}$. В столбце OPT приведён оптимум, найденный методом ветвей и границ. Этот метод запускался
-только при $n=40$ и нашёл оптимум на всех таких графах. При $c=2$ и $n\ge1000$ оптимум равен $L=f_{\mathrm{pl}}$
-(п.~\ref{sec:planted}). Через $L$ обозначена наибольшая из вычисленных
-нижних оценок, а при известном оптимуме $L=\OPT$. Отношение
-$L/f_{\mathrm{pl}}$ округлено вниз. Через $f$ и $t$ обозначены значение решения и время счёта, для PBILS приведены
-средние по трём запускам. В столбцах <<CSW, A3>> приведены CSW при $c=2$ и A3 при $c=3$, время A3 включает время A2.
-Запись <<$>$600>> означает остановку по лимиту хотя бы на одном графе, прочерк означает, что величина не вычислялась
-или алгоритм не запускался}\label{tab:planted}
-\begin{tabular}{rrr rrrr rr rr rr}
+изменена с вероятностью $q$), $k=c$, средние по \Graphs{} графам. Через $f_{\mathrm{pl}}$ обозначено значение
+посаженного разбиения, $\OPT\le f_{\mathrm{pl}}$. В столбце OPT приведён оптимум, найденный методом ветвей и границ при
+$n=40$, при б\'{о}льших $n$ оптимум не искался. При $n=40$ средние даны с одним знаком после запятой. Отношение
+$L/f_{\mathrm{pl}}$~--- среднее по графам отношение, округлённое вниз. \algnote}\label{tab:planted}
+\begin{tabular}{rrr rrrr rr rr}
 \toprule
-& & & & & & & \multicolumn{2}{c}{PBILS} & \multicolumn{2}{c}{CSW, A3} & \multicolumn{2}{c}{$\Nik$} \\
-\cmidrule(lr){8-9}\cmidrule(lr){10-11}\cmidrule(lr){12-13}
-$c$ & $q$ & $n$ & $f_{\mathrm{pl}}$ & OPT & $L$ & $L/f_{\mathrm{pl}}$ & $f$ & $t$, с & $f$ & $t$, с & $f$ & $t$, с \\
+& & & & & & & \multicolumn{2}{c}{прибл. алгоритм} & \multicolumn{2}{c}{PBILS} \\
+\cmidrule(lr){8-9}\cmidrule(lr){10-11}
+$c$ & $q$ & $n$ & $f_{\mathrm{pl}}$ & OPT & $L$ & $L/f_{\mathrm{pl}}$ & $f$ & $t$, с & $f$ & $t$, с \\
 \midrule
 \tabin{tables/planted.tex}
 \bottomrule
 \end{tabular}
 \end{table}
 
-\newcommand{\algheader}{%
-\begin{tabular}{lr r rr rrr rrr}
+\newcommand{\algheader}[1]{%
+\begin{tabular}{lr r rr rrr}
 \toprule
-& & & \multicolumn{2}{c}{$\Nik$} & \multicolumn{3}{c}{CSW ($k=2$), A3 ($k=3$)} & \multicolumn{3}{c}{PBILS} \\
-\cmidrule(lr){4-5}\cmidrule(lr){6-8}\cmidrule(lr){9-11}
-$n$ & $k$ & $L$ & $f$ & $t$, с & $f$ & $t$, с & $t_{\mathrm{GPU}}$, с & $f$ & $t$, с & $f/L$ \\
+& & & \multicolumn{2}{c}{прибл. алгоритм} & \multicolumn{3}{c}{PBILS} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+#1 & $k$ & $L$ & $f$ & $t$, с & $f$ & $t$, с & $f/L$ \\
 \midrule}
-
-% пояснение столбцов таблиц алгоритмов, общее для подписей
-\newcommand{\algnote}{Через $L$ обозначена наибольшая из вычисленных нижних оценок, а при известном оптимуме $L=\OPT$.
-Через $f$ и $t$ обозначены значение решения и время счёта. Для PBILS приведены средние по трём запускам. Значение и время CSW при $k=2$ и A3 при $k=3$ приведены в общих столбцах,
-время A3 включает время A2. Через $t_{\mathrm{GPU}}$ обозначено время CSW на графическом процессоре в
-реализации~\cite{BR26}. Запись <<$>$600>> означает остановку по лимиту, прочерк означает, что величина не
-вычислялась или алгоритм не запускался}
 
 \begin{table}[htbp]
 \centering\footnotesize
-\caption{Значения и время счёта алгоритмов на случайных графах $G(n;0{,}1)$, средние по \Graphs{} графам. \algnote.
-Отношение $f/L$ усреднено по графам. Запись <<$>$600>> на случайных графах означает остановку по лимиту хотя бы на
-одном графе}\label{tab:gnp01}
-\algheader
+\caption{Значения и время счёта на случайных графах $G(n;0{,}1)$, средние по \Graphs{} графам. \algnote}\label{tab:gnp01}
+\algheader{$n$}
 \tabin{tables/gnp_p0.1.tex}
 \bottomrule
 \end{tabular}
@@ -91,9 +68,9 @@ $n$ & $k$ & $L$ & $f$ & $t$, с & $f$ & $t$, с & $t_{\mathrm{GPU}}$, с & $f$ &
 
 \begin{table}[htbp]
 \centering\footnotesize
-\caption{Значения и время счёта алгоритмов на случайных графах $G(n;0{,}3)$, средние по \Graphs{} графам.
-Обозначения те же, что в табл.~\ref{tab:gnp01}}\label{tab:gnp03}
-\algheader
+\caption{Значения и время счёта на случайных графах $G(n;0{,}3)$, средние по \Graphs{} графам. Обозначения те же,
+что в табл.~\ref{tab:gnp01}}\label{tab:gnp03}
+\algheader{$n$}
 \tabin{tables/gnp_p0.3.tex}
 \bottomrule
 \end{tabular}
@@ -101,67 +78,38 @@ $n$ & $k$ & $L$ & $f$ & $t$, с & $f$ & $t$, с & $t_{\mathrm{GPU}}$, с & $f$ &
 
 \begin{table}[htbp]
 \centering\footnotesize
-\caption{Значения и время счёта алгоритмов на случайных графах $G(n;0{,}5)$, средние по \Graphs{} графам.
-Обозначения те же, что в табл.~\ref{tab:gnp01}. При $n=10\,000$, $k=2$ наша реализация CSW превысила лимит, и
-значение CSW получено реализацией~\cite{BR26}}\label{tab:gnp05}
-\algheader
+\caption{Значения и время счёта на случайных графах $G(n;0{,}5)$, средние по \Graphs{} графам. Обозначения те же,
+что в табл.~\ref{tab:gnp01}}\label{tab:gnp05}
+\algheader{$n$}
 \tabin{tables/gnp_p0.5.tex}
 \bottomrule
 \end{tabular}
 \end{table}
 
-\newcommand{\kthreeheader}[1]{%
-\begin{tabular}{lr rr rr rr r}
+% заголовок таблиц графов реальных систем; столбец f/L — только на графах до 1222 вершин
+\newcommand{\realheadersmall}{%
+\begin{tabular}{lr r rr rrrr r}
 \toprule
-& & \multicolumn{2}{c}{A1} & \multicolumn{2}{c}{A2} & \multicolumn{2}{c}{A3} & PBILS \\
-\cmidrule(lr){3-4}\cmidrule(lr){5-6}\cmidrule(lr){7-8}
-#1 & $n$ & $f$ & $t$, с & $f$ & $t$, с & $f$ & $t$, с & $f$ \\
+& & & \multicolumn{2}{c}{прибл. алгоритм} & \multicolumn{4}{c}{PBILS} & \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-9}
+граф & $k$ & $L$ & $f$ & $t$, с & $f$ & $t$, с & $f/L$ & $(f-L)/m$ & спектр. \\
 \midrule}
-
-% пояснение столбцов таблиц при k = 3
-\newcommand{\kthreenote}{Через $f$ и $t$ обозначены значение решения и время счёта, для PBILS приведено среднее
-значение по трём запускам. Время A3 включает время A2.
-Запись <<$>$600>> означает остановку по лимиту, прочерк означает, что величина не вычислялась или алгоритм не
-запускался}
-
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{Алгоритмы A1, A2, A3 и PBILS при $k=3$ на случайных графах $G(n,p)$, средние по \Graphs{} графам.
-\kthreenote. Запись <<$>$600>> на случайных графах означает остановку по лимиту хотя бы на одном
-графе}\label{tab:k3gnp}
-\kthreeheader{$p$}
-\tabin{tables/k3_gnp.tex}
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[htbp]
-\centering\scriptsize\setlength{\tabcolsep}{3pt}
-\caption{Алгоритмы A1, A2, A3 и PBILS при $k=3$ на графах реальных систем. Обозначения те же, что в
-табл.~\ref{tab:k3gnp}}\label{tab:k3real}
-\kthreeheader{граф}
-\tabin{tables/k3_real.tex}
-\bottomrule
-\end{tabular}
-\end{table}
-
 \newcommand{\realheader}{%
-\begin{tabular}{lr r rr rrr rrrr r}
+\begin{tabular}{lr r rr rrr r}
 \toprule
-& & & \multicolumn{2}{c}{$\Nik$} & \multicolumn{3}{c}{CSW, A3} & \multicolumn{4}{c}{PBILS} & \\
-\cmidrule(lr){4-5}\cmidrule(lr){6-8}\cmidrule(lr){9-12}
-граф & $k$ & $L$ & $f$ & $t$, с & $f$ & $t$, с & $t_{\mathrm{GPU}}$, с & $f$ & $t$, с & $f/L$ & $\frac{f-L}{m}$ & спектр. \\
+& & & \multicolumn{2}{c}{прибл. алгоритм} & \multicolumn{3}{c}{PBILS} & \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+граф & $k$ & $L$ & $f$ & $t$, с & $f$ & $t$, с & $(f-L)/m$ & спектр. \\
 \midrule}
 
-% дополнительные столбцы таблиц графов реальных систем
-\newcommand{\realnote}{Столбец $\frac{f-L}{m}$ вычислен для PBILS. Столбец <<спектр.>> содержит значение $\rho$ для
-спектрального деления графа на две части при $k=2$}
+% дополнительный столбец таблиц графов реальных систем
+\newcommand{\realnote}{Столбец <<спектр.>> содержит значение $\rho$ для спектрального деления графа на две части, оно
+вычислялось только при $k=2$}
 
 \begin{table}[htbp]
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
-\caption{Значения и время счёта алгоритмов на графах реальных систем до 1222 вершин. Обозначения те же, что в
-табл.~\ref{tab:gnp01}. \realnote}\label{tab:realsmall}
-\realheader
+\caption{Значения и время счёта на графах реальных систем до 1222 вершин. \algnote. \realnote}\label{tab:realsmall}
+\realheadersmall
 \tabin{tables/real_small.tex}
 \bottomrule
 \end{tabular}
@@ -169,20 +117,13 @@ $n$ & $k$ & $L$ & $f$ & $t$, с & $f$ & $t$, с & $t_{\mathrm{GPU}}$, с & $f$ &
 
 \begin{table}[htbp]
 \centering\scriptsize\setlength{\tabcolsep}{3pt}
-\caption{Значения и время счёта алгоритмов на графах реальных систем от 2708 до $19\,717$ вершин. Обозначения те же,
-что в табл.~\ref{tab:realsmall}}\label{tab:realmedium}
+\caption{Значения и время счёта на графах реальных систем от 2708 до $282\,480$ вершин. Обозначения те же,
+что в табл.~\ref{tab:realsmall}. Отношение $f/L$ здесь не больше \RealRatioMax{} и не приводится
+(п.~\ref{sec:real}). На ogbn\_arxiv и ruwiki\_clickstream спектральное деление не получено за 1,5~ч}\label{tab:realbig}
 \realheader
 \tabin{tables/real_medium.tex}
-\bottomrule
-\end{tabular}
-\end{table}
-
-\begin{table}[htbp]
-\centering\scriptsize\setlength{\tabcolsep}{3pt}
-\caption{Значения и время счёта алгоритмов на графах реальных систем от $33\,227$ до $282\,480$ вершин. Обозначения
-те же, что в табл.~\ref{tab:realsmall}}\label{tab:reallarge}
-\resizebox{\textwidth}{!}{\realheader
+\midrule
 \tabin{tables/real_large.tex}
 \bottomrule
-\end{tabular}}
+\end{tabular}
 \end{table}

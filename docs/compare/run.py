@@ -10,7 +10,6 @@
 import argparse
 import json
 import os
-import re
 import shutil
 import socket
 import subprocess
@@ -20,7 +19,7 @@ import time
 
 import numpy as np
 
-from instances import EXACT_MAX_N, LP_MAX_N, NARROW_MAX_N, RESULTS, ROOT, instances
+from instances import EXACT_MAX_N, LP_MAX_N, RESULTS, ROOT, instances
 
 SOCKET0 = '0-9,20-29'      # Xeon 4210 ×2 на сервере с V100: сокет 0 — приближённые алгоритмы
 # сокет 1 без ядер 17–19 и 37–39, на них процессы PBILS; COMPARE_BOUNDS_CORES — другие ядра
@@ -28,9 +27,11 @@ BOUNDS_CORES = os.environ.get('COMPARE_BOUNDS_CORES', '10-16,30-36')
 APPROX_THREADS = 20
 APPROX_LIMIT = 600     # с на прогон приближённого алгоритма
 # k, при которых запускается алгоритм: N¹ₖ — при всех; CSW (bin/local_search) — при k = 2; A2 (bin/approx, вместе
-# с A3 = LS_3 из его ответа) и A1 (bin/local_search) — при k = 3. N≤k больше не запускается, его прежние строки в
-# approx.jsonl таблицы не читают.
-APPROX_KS = {'iin': (2, 3, 4, 5), 'csw': (2,), 'csw_gpu': (2,), 'a1': (3,), 'a2': (3,), 'nle': ()}
+# с A3 = LS_3 из его ответа) и A1 (bin/local_search) — при k = 3. Наши реализации на GPU (bin/approx_gpu,
+# docs/compare/approx_gpu.cu): csw_cuda — CSW при k = 2, a3_cuda — A3 вместе с A2 при k = 3. N≤k и CSW из cc_gpu
+# (csw_gpu) больше не запускаются, их прежние строки в approx.jsonl таблицы не читают.
+APPROX_KS = {'iin': (2, 3, 4, 5), 'csw': (2,), 'a1': (3,), 'a2': (3,), 'csw_cuda': (2,),
+             'a3_cuda': (3,), 'nle': ()}
 BOUNDS_LIMIT = 600     # с на упаковку P3 и взвешенную оценку Ут.4
 LP_LIMIT = 7200        # с на пару (instance, k): ЛП+ с неравенствами для множеств U решается до 2725 с
 EXACT_LIMIT = 3600     # с; до 2026-12-03 было 600, нерешённые за 600 с пары пересчитаны с новым лимитом
@@ -127,25 +128,6 @@ def a3_record(base, a2, labels, inst, cores):
                              a2_f=a2['f']))
 
 
-def csw_gpu_record(inst, card, cores):
-    # CSW на GPU (cc_gpu NeighborhoodWithManyLocalSearchesCuda, [BR26]); без своего лимита времени, поэтому timeout.
-    # На узком пути второй прогон без создания контекста CUDA, время — лучший из прогонов.
-    runs = 2 if sizes()(inst) <= NARROW_MAX_N else 1
-    cmd = [exe('cc_gpu'), '--algorithm', 'NeighborhoodWithManyLocalSearchesCuda', '--k', '2', '--runs', str(runs),
-           inst['flag'], inst['path']]
-    env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(card))
-    try:
-        out = subprocess.run(pinned(cmd, cores), capture_output=True, text=True, env=env,
-                             timeout=APPROX_LIMIT * runs)
-    except subprocess.TimeoutExpired:
-        return {'status': 'timeout', 'f': None, 'seconds': APPROX_LIMIT, 'card': card, 'runs': runs}
-    if out.returncode != 0:
-        raise RuntimeError(out.stderr)
-    f = int(re.search(r'^objective\s+min=(\d+)', out.stdout, re.M).group(1))
-    seconds = float(re.search(r'^time\s+best=([\d.]+)s', out.stdout, re.M).group(1))
-    return {'status': 'ok', 'f': f, 'seconds': seconds, 'card': card, 'runs': runs}
-
-
 def mode_approx(args):
     path = os.path.join(RESULTS, 'approx.jsonl')
     done = {(r['instance'], r['k'], r['algorithm']): r for r in load(path)}
@@ -172,14 +154,19 @@ def mode_approx(args):
                     skip = size(inst) >= stalled.get(chain, float('inf'))
                 elif alg == 'iin':
                     skip = chain in stalled and k >= 4
-                elif alg in ('csw', 'a2'):
+                elif alg in ('csw', 'a2', 'csw_cuda', 'a3_cuda'):
                     skip = False
                 else:
                     skip = size(inst) > stalled.get(chain, float('inf'))
                 if skip:
                     rec = dict(base, status='skipped', reason='при меньшем n превышен лимит')
-                elif alg == 'csw_gpu':
-                    rec = dict(base, **csw_gpu_record(inst, args.card, args.cores))
+                elif alg in ('csw_cuda', 'a3_cuda'):
+                    # наши CSW и A3 (с A2) на GPU; лимит времени — у самой программы
+                    cmd = [exe('approx_gpu'), '--algorithm', alg.split('_')[0], inst['flag'], inst['path'],
+                           '--time-limit', str(APPROX_LIMIT)]
+                    env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(args.card))
+                    # поле algorithm программы (csw, a3) заменяется меткой запуска: у CPU-версий метки csw и a3
+                    rec = dict(run_json(pinned(cmd, args.cores), env=env), **base, card=args.card)
                 else:
                     cmd = approx_command(alg, k, inst) + ['--threads', str(APPROX_THREADS), '--time-limit',
                                                           str(APPROX_LIMIT)]

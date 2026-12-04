@@ -411,3 +411,39 @@ Burer S., Monteiro R. D. C. A nonlinear programming algorithm for solving semide
 Knyazev A. V. Toward the optimal preconditioned eigensolver: locally optimal block preconditioned conjugate gradient method // SIAM Journal on Scientific Computing. 2001. Vol. 23, No. 2. P. 517–541. DOI: 10.1137/S1064827500366124.
 
 - Ключ `Kny01`. Библиография: **DOI/Crossref** (проверено 2026-11-29: название, автор, журнал, том 23, выпуск 2, страницы 517–541, 2001). Метод LOBPCG; в SciPy — `scipy.sparse.linalg.lobpcg`, применён для λ₁(J + Diag z) на четырёх графах, где ARPACK не сошёлся.
+
+## Добавлено 2026-12-04 (введение: прикладной смысл ограничения на k, большие графы; проверено агентами по страницам)
+
+### 28а. Ильев, Фридман 1982
+
+Ильев В. П., Фридман Г. Ш. К задаче аппроксимации графами с фиксированным числом компонент // Доклады АН СССР. 1982. Т. 264, № 3. С. 533–538.
+
+- Ключ `IF82`. **Первоисточник**: https://www.mathnet.ru/rus/dan45307 и PDF статьи (поступила 23.10.1980). Фраза с. 533 (по изображению страницы): «Задача аппроксимации графов является одной из формализаций задачи агрегирования больших систем взаимосвязанных объектов». Теорема B о не более чем k компонентах приписана там И. Томеску (1973, 1974).
+
+### 28б. Aref, Neal 2021
+
+Aref S., Neal Z. P. Identifying hidden coalitions in the US House of Representatives by optimally partitioning signed networks based on generalized balance // Scientific Reports. 2021. Vol. 11. Art. 19939. DOI: 10.1038/s41598-021-98139-w.
+
+- Ключ `AN21`. **Первоисточник**: https://www.nature.com/articles/s41598-021-98139-w (открытый доступ). Цитата: «intra-cluster negative and inter-cluster positive edges (frustrated edges), where k is selected in advance».
+
+### 28в. Pan et al. 2015
+
+Pan X., Papailiopoulos D., Oymak S., Recht B., Ramchandran K., Jordan M. I. Parallel correlation clustering on big graphs // Advances in Neural Information Processing Systems. 2015. Vol. 28.
+
+- Ключ `Pan15`. **Первоисточник**: страница и PDF NeurIPS (страниц и DOI у тома нет). Эксперименты на графах с 10^7–10^8 вершинами и около 10^9 рёбер (WebBase-2001, IT-2004); цитата «our algorithms can cluster billion-edge graphs in under 5 seconds on 32 cores».
+
+### 28г. Shi et al. 2021
+
+Shi J., Dhulipala L., Eisenstat D., Łącki J., Mirrokni V. Scalable community detection via parallel correlation clustering // Proceedings of the VLDB Endowment. 2021. Vol. 14, No. 11. P. 2305–2313. DOI: 10.14778/3476249.3476282.
+
+- Ключ `Shi21`. **Первоисточник**: https://www.vldb.org/pvldb/vol14/p2305-shi.pdf. Цитата: «scale to large data sets of billions of edges».
+
+### 28д. Levorato et al. 2017
+
+Levorato M., Drummond L., Figueiredo R., Frota Y. A distributed GPU-based correlation clustering algorithm for large-scale signed social networks // Anais do XVIII Simpósio em Sistemas Computacionais de Alto Desempenho (SSCAD 2017). SBC, 2017. P. 280–291. DOI: 10.5753/wscad.2017.256.
+
+- Ключ `LDFF17`. **Первоисточник**: https://sol.sbc.org.br/index.php/sscad/article/view/256 и Crossref. Итеративный локальный поиск на GPU; наибольший граф — 10^6 вершин и 8·10^6 рёбер.
+
+### Удалены ссылки на данные (2026-12-04)
+
+В `PKDBP23`, `BPP25`, `RAS21`, `RS20` убраны «Данные: …» (GitHub, Zenodo): данные описаны в самих статьях. Веб-адреса оставлены только у источников без журнальной публикации: OSM, Netzschleuder (`Pei`), CAIDA, Mobility Database (`GTFSspb`, `GTFSmsk`), дампы Wikimedia (`WMF`).

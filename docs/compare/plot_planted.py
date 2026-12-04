@@ -1,7 +1,8 @@
-# Рисунок для статьи: (f − L)/L в процентах по q на зашумлённых кластерных графах из tables_planted.FIG_N вершин, по
-# панели на c = k; ось y логарифмическая, так как значения PBILS, CSW и A3 совпадают с f_pl и отличаются от L мало по
-# сравнению с N¹ₖ. Точка — среднее по графам набора параметров; она есть, если алгоритм уложился в лимит на всех
-# графах набора.
+# Рисунок для статьи: на сколько процентов значение f_pl посаженного разбиения больше нижних оценок на зашумлённых
+# кластерных графах, по панели на c = k. PBILS на всех графах с n ≥ 1000 находит решение со значением f_pl
+# (tables_planted проверяет), поэтому кривая — гарантированная погрешность решения PBILS, которую даёт оценка. Оценки:
+# через матрицу знаков с подобранным сдвигом z, она же при z = 0 и упаковка цепей; сплошная линия — n = 1000,
+# штриховая — n = 5000. Точка — среднее по графам набора параметров; ноль (оценка равна f_pl) — на нижней границе оси.
 #   python docs/compare/plot_planted.py
 import math
 import os
@@ -20,85 +21,59 @@ import tables  # noqa: E402
 import tables_planted  # noqa: E402
 
 OUT = os.path.join(instances.ROOT, 'docs', 'compare', 'article', 'figures', 'planted.pdf')
-# стили: уровень f_pl, PBILS, CSW или A3, N¹ₖ (цвета — категориальная палитра plot_time.py)
-FPL = dict(color='#9a9a96', linewidth=0.8, linestyle='-', zorder=1)
-PBILS = dict(color='#2a78d6', marker='o', markersize=6, markerfacecolor='white', markeredgewidth=1.0,
-             linestyle='none', zorder=3)
-LS = dict(color='#1baf7a', marker='D', markersize=2.6, linestyle='none', zorder=4)
-IIN = dict(color='#eb6834', marker='s', markersize=3.5, linewidth=1.1, linestyle='--', zorder=2)
+SIZES = (1000, 5000)
+# оценка, подпись, цвет (категориальная палитра plot_time.py), маркер
+BOUNDS = (('spec', 'матрица знаков', '#2a78d6', 'o'),
+          # цвет и маркер не из plot_bounds.SERIES: там зелёный ▲ — ЛП+
+          ('spec0', 'матрица знаков, $z=0$', '#8fb8e8', 's'),
+          ('p3', 'упаковка цепей', '#eda100', 'v'))
+LINES = {1000: '-', 5000: '--'}
+FLOOR = 0.01  # %, нижняя граница оси и место нулей
 
 
-def gap(r, f):
-    # (f − L)/L в процентах; при f = L (оптимум доказан) значение 0 рисуется на нижней границе логарифмической оси
-    if f is None:
-        return None
-    assert f >= r['lb'], (r['instance'], f, r['lb'])
-    return 100 * (f - r['lb']) / r['lb']
+def gap(r, key):
+    # на сколько процентов f_pl больше оценки
+    return 100 * (r['f_pl'] - max(r[key], 0)) / r['f_pl']
 
 
-def series(r, ls):
-    # значения (f − L)/L всех рисуемых величин графа: f_pl, N¹ₖ, PBILS, CSW или A3
-    out = [gap(r, r['f_pl']), gap(r, r.get('pbils_f'))]
-    if r.get('iin_status') == 'ok':
-        out.append(gap(r, r['iin_f']))
-    if ls and r.get(ls + '_status') == 'ok':
-        out.append(gap(r, r[ls + '_f']))
-    return [y for y in out if y is not None]
-
-
-def mean(rs, value):
-    # среднее по графам набора; None, если величины нет хотя бы на одном графе
-    ys = [value(r) for r in rs]
-    return None if None in ys else sum(ys) / len(ys)
-
-
-def plot(rows, n=tables_planted.FIG_N):
-    sel = [r for r in tables_planted.planted_rows(rows) if r['n'] == n]
-    assert all(tables_planted.lb_final(r) and r.get('f_pl') is not None for r in sel)
-    fig, axes = plt.subplots(1, len(instances.PLANTED_CLUSTERS), figsize=(16 / 2.54, 6.2 / 2.54), sharey=True)
-    values = [y for r in sel for y in series(r, tables.LS_ALGO.get(r['c'])) if y > 0]
-    floor = 10 ** math.floor(math.log10(min(values))) / 1.6 if values else 1e-3  # нижняя граница оси и место нулей
+def plot(rows):
+    sel = [r for r in tables_planted.planted_rows(rows) if r['n'] in SIZES]
+    assert all(tables_planted.lb_final(r) and r['pbils_fmin'] == r['pbils_fmax'] == r['f_pl'] for r in sel)
+    fig, axes = plt.subplots(1, len(instances.PLANTED_CLUSTERS), figsize=(16 / 2.54, 6.8 / 2.54), sharey=True)
     for ax, c in zip(axes, instances.PLANTED_CLUSTERS):
-        by_q = {}
-        for r in sel:
-            if r['c'] == c:
-                by_q.setdefault(r['q'], []).append(r)
-        ls = tables.LS_ALGO.get(c)
-
-        def draw(value, style):
-            # по точке на каждое q; NaN — нет точки, линия рвётся; 0 — на нижней границе
-            ys = [mean(by_q[q], value) if q in by_q else None for q in instances.PLANTED_NOISE]
-            ax.plot(instances.PLANTED_NOISE, [math.nan if y is None else max(y, floor) for y in ys], clip_on=False,
-                    **style)
-
-        draw(lambda r: gap(r, r['f_pl']), FPL)
-        draw(lambda r: gap(r, r['iin_f']) if r.get('iin_status') == 'ok' else None, IIN)
-        draw(lambda r: gap(r, r.get('pbils_f')), PBILS)
-        if ls:
-            draw(lambda r: gap(r, r[ls + '_f']) if r.get(ls + '_status') == 'ok' else None, LS)
-        missing = [q for q in instances.PLANTED_NOISE if q not in by_q]
-        if missing:
-            print(f'рис. planted, c = {c}: L ещё не досчитана при q = {missing}', file=sys.stderr)
+        for n in SIZES:
+            for key, _, color, marker in BOUNDS:
+                ys = []
+                for q in instances.PLANTED_NOISE:
+                    rs = [r for r in sel if r['c'] == c and r['n'] == n and r['q'] == q]
+                    ys.append(sum(gap(r, key) for r in rs) / len(rs))
+                ax.plot(instances.PLANTED_NOISE, [max(y, FLOOR) for y in ys], color=color, marker=marker,
+                        markersize=3.5, linewidth=1.1, linestyle=LINES[n], markerfacecolor='white' if n == 5000 else color,
+                        clip_on=False)
         ax.set_title(f'$c = {c}$', fontsize=8)
         ax.set_xlabel('$q$')
         ax.set_xlim(0, 0.43)
         ax.xaxis.set_major_locator(MultipleLocator(0.1))
         ax.xaxis.set_major_formatter(FuncFormatter(lambda v, _: f'{round(v, 2):g}'.replace('.', ',')))
         ax.set_yscale('log')
+        ax.set_ylim(FLOOR, 100)
         ax.yaxis.set_major_locator(LogLocator(base=10))
         ax.yaxis.set_minor_formatter(NullFormatter())
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:g}'.replace('.', ',')))
         ax.grid(True, which='major', color='#e4e4e0', linewidth=0.5)
         ax.set_axisbelow(True)
-    if values:  # ось от декады ниже наименьшего положительного значения до удвоенного наибольшего
-        axes[0].set_ylim(floor, 2 * max(values))
-    axes[0].set_ylabel('$(f-L)/L$, %')
-    handles = [Line2D([], [], label='$f_{\\mathrm{pl}}$', **FPL), Line2D([], [], label='PBILS', **PBILS),
-               Line2D([], [], label='CSW ($c=2$), A3 ($c=3$)', **LS),
-               Line2D([], [], label='$\\mathrm{N}^1_k$', **IIN)]
-    fig.legend(handles=handles, loc='lower center', ncol=len(handles), frameon=False, bbox_to_anchor=(0.5, 0),
+    axes[0].set_ylabel('$(f_{\\mathrm{pl}}-\\mathrm{оценка})/f_{\\mathrm{pl}}$, %')
+    handles = [Line2D([], [], color=color, marker=marker, markersize=3.5, linewidth=1.1, label=label)
+               for _, label, color, marker in BOUNDS]
+    # n = 5000 — штриховая линия и полые маркеры
+    handles += [Line2D([], [], color='#555555', linestyle=LINES[n], linewidth=1.1, marker='o', markersize=3.5,
+                       markerfacecolor='white' if n == 5000 else '#555555', label=f'$n={n}$') for n in SIZES]
+    # matplotlib заполняет легенду по столбцам: переставить так, чтобы первая строка — оценки, вторая — n
+    grid = [handles[i:i + 3] for i in range(0, len(handles), 3)]
+    handles = [row[c] for c in range(3) for row in grid if c < len(row)]
+    fig.legend(handles=handles, loc='lower center', ncol=3, frameon=False, bbox_to_anchor=(0.5, 0),
                handlelength=2.6, columnspacing=1.5)
-    fig.tight_layout(rect=(0, 0.09, 1, 1))
+    fig.tight_layout(rect=(0, 0.16, 1, 1))
     return fig
 
 

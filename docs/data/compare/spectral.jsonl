@@ -22,3 +22,4 @@
 {"instance": "city_roads_l", "k": 2, "f": 5058960964, "cut_share": 0.0002807169077952926, "seconds": 38.917219161987305, "host": "oQaris-PC", "stamp": "2026-11-20T13:06:54Z"}
 {"instance": "wiki_talk_ru", "k": 2, "f": 7764693748, "cut_share": 0.041146292529521615, "seconds": 808.1946861743927, "host": "oQaris-PC", "stamp": "2026-11-20T17:05:05Z"}
 {"instance": "osm_moscow_service", "k": 2, "f": 10660933665, "cut_share": 0.0006032721481314651, "seconds": 5.541674613952637, "host": "oQaris-PC", "stamp": "2026-11-20T17:05:11Z"}
+{"instance": "city_reviews", "k": 2, "f": 5534365897, "cut_share": 0.07349828172796814, "seconds": 1963.8820307254791, "host": "oQaris-PC", "stamp": "2026-12-04T15:44:58Z"}
