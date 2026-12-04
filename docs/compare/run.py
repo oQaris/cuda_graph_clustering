@@ -20,7 +20,7 @@ import time
 
 import numpy as np
 
-from instances import EXACT_MAX_N, GNP_SEED, LP_MAX_N, NARROW_MAX_N, RESULTS, ROOT, instances
+from instances import EXACT_MAX_N, LP_MAX_N, NARROW_MAX_N, RESULTS, ROOT, instances
 
 SOCKET0 = '0-9,20-29'      # Xeon 4210 ×2 на сервере с V100: сокет 0 — приближённые алгоритмы
 # сокет 1 без ядер 17–19 и 37–39, на них процессы PBILS; COMPARE_BOUNDS_CORES — другие ядра
@@ -94,8 +94,8 @@ def mode_gen(args):
         if 'c' in inst:  # зашумлённый кластерный граф
             if inst['name'] in planted_done and os.path.exists(inst['path']):
                 continue
-            from planted import PLANTED_SEED, generate
-            flips = generate(inst['path'], inst['n'], inst['c'], inst['q'], inst.get('seed', PLANTED_SEED))
+            from planted import generate
+            flips = generate(inst['path'], inst['n'], inst['c'], inst['q'], inst['seed'])
             if inst['name'] not in planted_done:
                 append(planted_path, {'instance': inst['name'], 'family': inst['family'], 'n': inst['n'],
                                       'c': inst['c'], 'q': inst['q'], 'f_planted': flips})
@@ -105,7 +105,7 @@ def mode_gen(args):
             continue
         os.makedirs(os.path.dirname(inst['path']), exist_ok=True)
         subprocess.run([exe('cc_cpu'), '--n', str(inst['n']), '--density', str(inst['p']), '--graph-seed',
-                        str(inst.get('seed', GNP_SEED)), '--save-graph', inst['path'], '--k', '2', '--iters', '1'], check=True,
+                        str(inst['seed']), '--save-graph', inst['path'], '--k', '2', '--iters', '1'], check=True,
                        capture_output=True)
         print('graph', inst['name'], flush=True)
 
@@ -151,9 +151,10 @@ def mode_approx(args):
     done = {(r['instance'], r['k'], r['algorithm']): r for r in load(path)}
     wanted = args.algorithms.split(',')
     size = sizes()
-    # (семейство, k, алгоритм) → наименьшее n, при котором алгоритм не уложился в лимит. На G(n, p) дальше по
-    # цепочке он не запускается. На реальных графах N¹ₖ при k ≤ 3 и наши CSW и A2 запускаются всегда, A1 и CSW на
-    # GPU пропускают графы больше этого n. Повторные графы (replica) запускаются все.
+    # (семейство, k, алгоритм) → наименьшее n, при котором алгоритм не уложился в лимит хотя бы на одном графе. На
+    # G(n, p) и зашумлённых кластерных графах он не запускается на графах с этим и большим n (семейство общее для
+    # графов с разными seed). На реальных графах N¹ₖ при k ≤ 3 и наши CSW и A2 запускаются всегда, A1 и CSW на GPU
+    # пропускают графы больше этого n.
     stalled = {}
     for r in done.values():
         if r['status'] in ('timeout', 'skipped'):
@@ -167,10 +168,8 @@ def mode_approx(args):
                     continue
                 chain = (inst['family'], k, alg)
                 base = {'instance': inst['name'], 'family': inst['family'], 'k': k, 'algorithm': alg}
-                if inst.get('replica'):
-                    skip = False
-                elif inst['family'] != 'real':
-                    skip = chain in stalled
+                if inst['family'] != 'real':
+                    skip = size(inst) >= stalled.get(chain, float('inf'))
                 elif alg == 'iin':
                     skip = chain in stalled and k >= 4
                 elif alg in ('csw', 'a2'):

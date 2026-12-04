@@ -1,6 +1,6 @@
 # Таблица приложения tables/planted.tex и числа текста tables/numbers_planted.tex (макросы \Planted…) для зашумлённых
-# кластерных графов: строки из tables.collect, f_pl из docs/data/compare/planted.jsonl. Граф без записи (ещё не
-# досчитан) не попадает в таблицу и в числа, которым нужна эта запись; количество таких графов печатается в stderr.
+# кластерных графов: строки из tables.collect, f_pl из docs/data/compare/planted.jsonl. Числа текста — по каждому
+# графу, строки таблицы — средние по графам набора параметров (c, q, n), как tables.aggregate.
 #   python docs/compare/tables_planted.py
 import math
 import os
@@ -10,7 +10,7 @@ import instances
 import tables
 
 BIG_N = 1000  # графы, на которых оптимум не ищется
-FIG_N = 1000  # n на рис. planted (docs/compare/plot_planted.py): при n = 5000 A3 уложился в лимит только при q = 0,05
+FIG_N = 1000  # n на рис. planted (docs/compare/plot_planted.py)
 C_WORDS = {2: 'Two', 3: 'Three', 5: 'Five'}  # c в именах макросов
 N_WORDS = {1000: 'Thousand', 5000: 'FiveThousand'}
 ALGO_WORDS = (('csw', 'Csw'), ('a3', 'AThree'), ('iin', 'Iin'))
@@ -23,14 +23,15 @@ def algorithms(c):
 
 def planted_rows(rows):
     # строки зашумлённых кластерных графов с полями c, q и f_pl, по возрастанию c, q, n
-    meta = {i['name']: i for i in instances.instances()}
     f_pl = {x['instance']: x['f_planted'] for x in tables.load('planted')}
     out = []
     for (name, _), r in rows.items():
         if r['family'].startswith('planted'):
-            r.update(c=meta[name]['c'], q=meta[name]['q'], f_pl=f_pl.get(name))
+            r['f_pl'] = f_pl.get(name)
+            if r['f_pl'] is not None and r.get('lb') is not None:
+                r['lb_fpl'] = r['lb'] / r['f_pl']
             out.append(r)
-    return sorted(out, key=lambda r: (r['c'], r['q'], r['n']))
+    return sorted(out, key=lambda r: (r['c'], r['q'], r['n'], r['seed']))
 
 
 def lb_final(r):
@@ -119,7 +120,7 @@ def table(sel):
             lines.append('\\midrule' if first_c else '\\addlinespace')
         ls = tables.LS_ALGO.get(r['c'])
         vals = [str(r['c']) if first_c else '', tables.pdec(r['q']) if first_q else '', tables.num(r['n']),
-                tables.num(r['f_pl']), tables.num(r.get('opt')), tables.num(r['lb']), dec(down(r['lb'] / r['f_pl'], 4), 4),
+                tables.num(r['f_pl']), tables.num(r.get('opt')), tables.num(r['lb']), dec(down(r['lb_fpl'], 4), 4),
                 tables.num(r['pbils_f']), tables.sec(r['pbils_t'])]
         ls_time = tables.run_time(r, ls) if ls else '---'
         if ls == 'a3' and r.get('a3_status') != 'ok' and r.get('a2_status') == 'timeout':
@@ -175,8 +176,7 @@ def numbers(sel):
         [(r['instance'], r['lb_by']) for r in lb if r['lb'] not in (r.get('spec'), r.get('p3'))]
     chains = [r for r in lb if r.get('p3') == r['lb']]
     out['PlantedSignBest'] = sum(r.get('spec') == r['lb'] for r in lb)
-    # текст: у всех таких графов одно и то же q («все они с q = …»)
-    assert len({r['q'] for r in chains}) <= 1, sorted({r['q'] for r in chains})
+    # текст: «все они с q ≤ …» — наибольшее q среди таких графов
     out['PlantedChainsBestQMax'] = tables.pdec(max(r['q'] for r in chains)) if chains else '---'
     # текст: на остальных графах (они есть) L даёт упаковка цепей
     assert not lb or out['PlantedSignBest'] < len(lb), 'L везде дала матрица знаков: текст об остальных графах устарел'
@@ -219,11 +219,8 @@ def numbers(sel):
         # в … из … случаев
         assert equal == len(ok), (alg, equal, len(ok))
         assert all(r[alg + '_t'] > r['pbils_t'] for r in ok if r.get('pbils_t')), alg
-        # текст: где решения A3 нет, A2 не уложился в лимит; CSW на зашумлённых графах с c = 2 получил все решения
-        if alg == 'a3':
-            assert all(r.get('a2_status') == 'timeout' for r in part if r['a3_status'] != 'ok')
-        else:
-            assert len(ok) == len(part), alg
+        # текст: CSW (c = 2) и A3 (c = 3) получили решения на всех графах с n ≥ BIG_N
+        assert len(ok) == len(part), alg
         out[f'PlantedSmall{word}Pairs'] = len(sm)
         out[f'PlantedSmall{word}Opt'] = sm_opt
         if alg == 'csw':
@@ -232,6 +229,7 @@ def numbers(sel):
              lambda x: tables.sec(x, ceil=True))
         speed = [r[alg + '_t'] / r['pbils_t'] for r in ok if r.get('pbils_t')]
         span(out, f'Planted{word}Speed', speed, times_lo, times_hi)
+        out[f'Planted{word}SpeedTimes'] = tables.times_word(out[f'Planted{word}SpeedMax'])
     return out
 
 
@@ -239,20 +237,16 @@ def write_planted(rows, out_dir=tables.TABLES):
     # rows — результат tables.collect(); пишет planted.tex и numbers_planted.tex в out_dir и возвращает числа
     sel = planted_rows(rows)
     check(sel)
-    ready = [r for r in sel if not missing(r)]
-    # таблица приложения и текст рассчитаны на полный набор: все 45 графов досчитаны
-    assert len(ready) == len(sel) == 45, (len(ready), len(sel))
-    if len(ready) < len(sel):
-        counts = {}
-        for r in sel:
-            for name in missing(r):
-                counts[name] = counts.get(name, 0) + 1
-        print(f'зашумлённые кластерные графы: в табл. planted не вошли {len(sel) - len(ready)} из {len(sel)} графов; '
-              f'не досчитано: ' + ', '.join(f'{name} — {cnt}' for name, cnt in counts.items()), file=sys.stderr)
+    # таблица приложения и текст рассчитаны на полный набор: все графы досчитаны
+    todo = {r['instance']: missing(r) for r in sel if missing(r)}
+    assert not todo, todo
+    assert len(sel) == 45 * len(instances.SEEDS), len(sel)
     out = numbers(sel)
+    agg = tables.aggregate({(r['instance'], r['k']): r for r in sel})
+    rows_table = sorted(agg.values(), key=lambda r: (r['c'], r['q'], r['n']))
     os.makedirs(out_dir, exist_ok=True)
     with open(os.path.join(out_dir, 'planted.tex'), 'w', encoding='utf-8') as fh:
-        fh.write(table(ready))
+        fh.write(table(rows_table))
     with open(os.path.join(out_dir, 'numbers_planted.tex'), 'w', encoding='utf-8') as fh:
         fh.write(''.join(f'\\newcommand{{\\{name}}}{{{value}}}\n' for name, value in out.items()))
     return out

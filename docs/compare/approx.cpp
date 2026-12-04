@@ -6,7 +6,8 @@
 // A2 перебирает пары (u, v) с v ≠ u, в том числе v ∈ N(u) (тогда v вынимается из N[u]), и K_n.
 // Перебор — обход в глубину по опорным. ρ кандидата — сумма вкладов кластеров, вклад кластера N_R[w] считается по
 // степеням и треугольникам в G[R] (R — непокрытые вершины), так что узел обходится за время подсчёта треугольников.
-// Сборка: g++ -O2 -std=c++17 -fopenmp approx.cpp -o approx; cl /O2 /std:c++17 /EHsc /openmp approx.cpp.
+// Сборка: g++ -O2 -std=c++17 -fopenmp -march=native approx.cpp -o approx; cl /O2 /std:c++17 /EHsc /openmp approx.cpp.
+// Без -march=native (или -mpopcnt) PopCount не становится командой popcnt, и N¹ₖ и A2 считают в 2–4 раза дольше.
 #include <atomic>
 #include <cstdio>
 #include <cstring>

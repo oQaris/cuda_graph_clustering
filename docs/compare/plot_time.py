@@ -1,8 +1,7 @@
 # Рисунок для статьи: время счёта приближённых алгоритмов и PBILS на G(n, p) в зависимости от n, по панели на p.
 # Цвет и форма маркера — k; сплошная линия — N¹ₖ, пунктир — CSW (k = 2) и A3 (k = 3), штриховая — PBILS.
-# Данные — docs/data/compare/summary.csv.
+# Точка — среднее время по графам набора параметров (tables.aggregate).
 #   python docs/compare/plot_time.py
-import csv
 import os
 
 import matplotlib
@@ -11,7 +10,7 @@ matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
 
-from instances import GNP_DENSITIES, GNP_KS, RESULTS, ROOT  # noqa: E402
+from instances import GNP_DENSITIES, GNP_KS, ROOT  # noqa: E402
 
 OUT = os.path.join(ROOT, 'docs', 'compare', 'article', 'figures', 'time_gnp.pdf')
 COLORS = ('#2a78d6', '#eb6834', '#1baf7a', '#eda100')  # категориальная палитра, порядок слотов фиксирован
@@ -21,20 +20,19 @@ LS_TIME = {2: 'csw_t', 3: 'a3_t'}  # пунктир: CSW при k = 2, A3 при
 
 
 def main():
-    with open(os.path.join(RESULTS, 'summary.csv'), encoding='utf-8') as fh:
-        rows = [r for r in csv.DictReader(fh) if r['family'].startswith('gnp')]
+    from tables import aggregate, collect
+    rows = [r for r in aggregate(collect()).values() if r['family'].startswith('gnp')]
     plt.rcParams.update({'font.family': 'serif', 'font.serif': ['DejaVu Serif'], 'mathtext.fontset': 'cm',
                          'font.size': 8, 'axes.linewidth': 0.6, 'xtick.major.width': 0.6,
                          'ytick.major.width': 0.6})
     fig, axes = plt.subplots(1, len(GNP_DENSITIES), figsize=(16 / 2.54, 5.0 / 2.54), sharey=True)
     for ax, p in zip(axes, GNP_DENSITIES):
         for i, k in enumerate(GNP_KS):
-            sel = sorted((r for r in rows if r['p'] == str(p) and r['k'] == str(k) and int(r['n']) >= MIN_N),
-                         key=lambda r: int(r['n']))
-            approx = [(int(r['n']), float(r['iin_t'])) for r in sel if r.get('iin_t')]
-            pbils = [(int(r['n']), float(r['pbils_t'])) for r in sel if r.get('pbils_t')]
+            sel = sorted((r for r in rows if r['p'] == p and r['k'] == k and r['n'] >= MIN_N), key=lambda r: r['n'])
+            approx = [(r['n'], r['iin_t']) for r in sel if r.get('iin_t')]
+            pbils = [(r['n'], r['pbils_t']) for r in sel if r.get('pbils_t')]
             ls_key = LS_TIME.get(k)
-            ls = [(int(r['n']), float(r[ls_key])) for r in sel if ls_key and r.get(ls_key)]
+            ls = [(r['n'], r[ls_key]) for r in sel if ls_key and r.get(ls_key)]
             style = dict(color=COLORS[i], marker=MARKERS[i], markersize=4, linewidth=1.2)
             if approx:
                 ax.plot(*zip(*approx), linestyle='-', **style)

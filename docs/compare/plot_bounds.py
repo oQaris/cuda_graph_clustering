@@ -4,7 +4,8 @@
 # У каждой оценки свои цвет, маркер и тип линии, чтобы рисунок читался и в ч/б. Разрыв линии — оценка не вычислялась:
 # ЛП+ — при n > 100, упаковка цепей — где она заведомо не лучше оценки через подмножество вершин (при p = 0,1).
 # Время меньше TIME_FLOOR показано на нижней границе оси; полый маркер ЛП+ — решение остановлено по лимиту времени.
-# Данные — docs/data/compare/*.jsonl, их читает tables.collect.
+# Данные — docs/data/compare/*.jsonl, их читает tables.collect; точка — среднее по графам набора параметров
+# (tables.aggregate).
 #   python docs/compare/plot_bounds.py
 import math
 import os
@@ -17,7 +18,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 from matplotlib.ticker import FuncFormatter, MultipleLocator  # noqa: E402
 
 from instances import GNP_DENSITIES, GNP_SIZES, ROOT  # noqa: E402
-from tables import BOUNDS_FIG_K, bound_ratio, collect  # noqa: E402
+from tables import BOUNDS_FIG_K, aggregate, collect  # noqa: E402
 
 FIGURES = os.path.join(ROOT, 'docs', 'compare', 'article', 'figures')
 # ключ оценки в tables.collect, подпись, цвет (категориальная палитра plot_time.py), маркер, тип линии
@@ -94,8 +95,8 @@ def plot_ratio(rows):
     for ax, p in zip(axes, GNP_DENSITIES):
         ax.axhline(1.0, color='#9a9a96', linewidth=0.6, zorder=1)
         for key, label, color, marker, ls in SERIES:
-            ax.plot(GNP_SIZES, nan(series(rows, p, lambda r: bound_ratio(r, key))), **style(color, marker, ls))
-        stops.append(stopped(ax, rows, p, lambda r: bound_ratio(r, 'lp_plus')))
+            ax.plot(GNP_SIZES, nan(series(rows, p, lambda r: r.get('ratio_' + key))), **style(color, marker, ls))
+        stops.append(stopped(ax, rows, p, lambda r: r.get('ratio_lp_plus')))
         ax.set_ylim(0, 1.05)
         ax.yaxis.set_major_locator(MultipleLocator(0.2))
         ax.yaxis.set_major_formatter(FuncFormatter(lambda v, _: f'{v:.1f}'.replace('.', ',')))
@@ -113,14 +114,14 @@ def plot_time(rows):
             ax.plot(GNP_SIZES, nan([None if v is None else max(v, TIME_FLOOR) for v in t]), **style(color, marker, ls))
         stops.append(stopped(ax, rows, p, lambda r: max(r['lp_plus_t'], TIME_FLOOR)))
         ax.set_yscale('log')
-        ax.set_ylim(TIME_FLOOR / 1.6, 3e3)
+        ax.set_ylim(TIME_FLOOR / 1.6, 1e4)  # подбор z на G(10 000; 0,1) — до 3800 с
     axes[0].set_ylabel('время, с')
     legend(fig, [s for s in stops if s][:1])
     return fig
 
 
 def main():
-    rows = collect()
+    rows = aggregate(collect())
     setup()
     os.makedirs(FIGURES, exist_ok=True)
     for name, make in (('bounds_gnp', plot_ratio), ('bounds_time', plot_time)):

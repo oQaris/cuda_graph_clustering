@@ -1,18 +1,17 @@
-# Наборы графов для сравнения PBILS с нижними оценками и приближёнными алгоритмами N≤k и N¹ₖ.
+# Наборы графов для сравнения PBILS с нижними оценками и приближёнными алгоритмами N¹ₖ, CSW, A1–A3.
 import os
 
 ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), '..', '..'))
 GNP_DIR = os.path.join(ROOT, 'data', 'compare', 'gnp')
 REAL_DIR = os.path.join(ROOT, 'data', 'real', 'graphs')
-# COMPARE_SET=replicas: вместо основной выборки — повторные графы (replica_instances), результаты в своей папке
-COMPARE_SET = os.environ.get('COMPARE_SET', 'main')
-RESULTS = os.environ.get('COMPARE_RESULTS', os.path.join(ROOT, 'docs', 'data', 'compare',
-                                                         *(('replicas',) if COMPARE_SET == 'replicas' else ())))
+RESULTS = os.environ.get('COMPARE_RESULTS', os.path.join(ROOT, 'docs', 'data', 'compare'))
 
 GNP_SIZES = (20, 30, 40, 100, 200, 500, 1000, 2000, 5000, 10000)
 GNP_DENSITIES = (0.1, 0.3, 0.5)
 GNP_KS = (2, 3, 4, 5)
-GNP_SEED = 1
+# На каждый набор параметров случайного и зашумлённого кластерного графа — по графу на каждое начальное состояние
+# генератора. Граф с seed 1 носит имя без суффикса (первые замеры шли на нём одном), остальные — с суффиксом _s<seed>.
+SEEDS = (1, 2, 3, 4, 5)
 
 EXACT_MAX_N = 40   # точный OPT перебором с отсечениями (docs/theory/gc_bnb.cpp)
 LP_MAX_N = 120     # ЛП-релаксация: на G(200; 0,3) при k = 2 одна ЛП решается 50–90 с, за 300 с не сходится
@@ -37,48 +36,28 @@ PLANTED_CLUSTERS = (2, 3, 5)
 PLANTED_NOISE = (0.05, 0.1, 0.2, 0.3, 0.4)
 
 
-def gnp_name(n, p):
-    return f'gnp_n{n}_p{p}'
+def suffix(seed):
+    return '' if seed == 1 else f'_s{seed}'
 
 
-def planted_name(n, c, q):
-    return f'planted_n{n}_c{c}_q{q}'
+def gnp_name(n, p, seed=1):
+    return f'gnp_n{n}_p{p}{suffix(seed)}'
 
 
-# Повторные графы: в режимах, выбранных до запуска, ещё по одному графу на каждый seed из REPLICA_SEEDS (в основной
-# выборке seed 1). Режим G(n, p) — (n, p, k), режим зашумлённого кластерного графа — (n, c, q), k = c.
-REPLICA_DIR = os.path.join(ROOT, 'data', 'compare', 'replicas')
-REPLICA_SEEDS = tuple(range(2, 12))
-REPLICA_GNP = ((200, 0.3, 5), (200, 0.5, 2))
-REPLICA_PLANTED = ((1000, 3, 0.4), (1000, 5, 0.4))
-
-
-def replica_instances():
-    out = []
-    for n, p, k in REPLICA_GNP:
-        for seed in REPLICA_SEEDS:
-            name = f'{gnp_name(n, p)}_k{k}_s{seed}'
-            out.append({'name': name, 'family': f'rep_gnp_p{p}', 'path': os.path.join(REPLICA_DIR, name + '.txt'),
-                        'flag': '--graph', 'ks': (k,), 'n': n, 'p': p, 'seed': seed, 'replica': True})
-    for n, c, q in REPLICA_PLANTED:
-        for seed in REPLICA_SEEDS:
-            name = f'{planted_name(n, c, q)}_s{seed}'
-            out.append({'name': name, 'family': f'rep_planted_c{c}_q{q}',
-                        'path': os.path.join(REPLICA_DIR, name + '.txt'), 'flag': '--graph', 'ks': (c,), 'n': n,
-                        'c': c, 'q': q, 'seed': seed, 'replica': True})
-    return out
+def planted_name(n, c, q, seed=1):
+    return f'planted_n{n}_c{c}_q{q}{suffix(seed)}'
 
 
 def instances():
-    # (имя, семейство, путь, флаг загрузки, ks, параметры для подписи); порядок — по возрастанию размера.
-    if COMPARE_SET == 'replicas':
-        return replica_instances()
+    # (имя, семейство, путь, флаг загрузки, ks, параметры для подписи); порядок — по возрастанию размера, графы с
+    # одинаковыми параметрами подряд. Семейство не зависит от seed: остановка по лимиту общая для всех графов ряда.
     out = []
     for p in GNP_DENSITIES:
         for n in GNP_SIZES:
-            path = os.path.join(GNP_DIR, gnp_name(n, p) + '.txt')
-            out.append({'name': gnp_name(n, p), 'family': f'gnp_p{p}', 'path': path, 'flag': '--graph',
-                        'ks': GNP_KS, 'n': n, 'p': p})
+            for seed in SEEDS:
+                name = gnp_name(n, p, seed)
+                out.append({'name': name, 'family': f'gnp_p{p}', 'path': os.path.join(GNP_DIR, name + '.txt'),
+                            'flag': '--graph', 'ks': GNP_KS, 'n': n, 'p': p, 'seed': seed})
     for group, (names, ks) in REAL_GROUPS.items():
         for name in names:
             out.append({'name': name, 'family': 'real', 'group': group,
@@ -86,7 +65,9 @@ def instances():
     for c in PLANTED_CLUSTERS:
         for q in PLANTED_NOISE:
             for n in PLANTED_SIZES:
-                out.append({'name': planted_name(n, c, q), 'family': f'planted_c{c}_q{q}',
-                            'path': os.path.join(PLANTED_DIR, planted_name(n, c, q) + '.txt'), 'flag': '--graph',
-                            'ks': (c,), 'n': n, 'c': c, 'q': q})
+                for seed in SEEDS:
+                    name = planted_name(n, c, q, seed)
+                    out.append({'name': name, 'family': f'planted_c{c}_q{q}',
+                                'path': os.path.join(PLANTED_DIR, name + '.txt'), 'flag': '--graph', 'ks': (c,),
+                                'n': n, 'c': c, 'q': q, 'seed': seed})
     return out

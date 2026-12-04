@@ -1,6 +1,7 @@
 # Рисунок для статьи: (f − L)/L в процентах по q на зашумлённых кластерных графах из tables_planted.FIG_N вершин, по
 # панели на c = k; ось y логарифмическая, так как значения PBILS, CSW и A3 совпадают с f_pl и отличаются от L мало по
-# сравнению с N¹ₖ. Точка есть, если L окончательна (досчитаны спектральные оценки) и алгоритм уложился в лимит.
+# сравнению с N¹ₖ. Точка — среднее по графам набора параметров; она есть, если алгоритм уложился в лимит на всех
+# графах набора.
 #   python docs/compare/plot_planted.py
 import math
 import os
@@ -45,19 +46,28 @@ def series(r, ls):
     return [y for y in out if y is not None]
 
 
+def mean(rs, value):
+    # среднее по графам набора; None, если величины нет хотя бы на одном графе
+    ys = [value(r) for r in rs]
+    return None if None in ys else sum(ys) / len(ys)
+
+
 def plot(rows, n=tables_planted.FIG_N):
-    sel = [r for r in tables_planted.planted_rows(rows) if r['n'] == n and tables_planted.lb_final(r)
-           and r.get('f_pl') is not None]
+    sel = [r for r in tables_planted.planted_rows(rows) if r['n'] == n]
+    assert all(tables_planted.lb_final(r) and r.get('f_pl') is not None for r in sel)
     fig, axes = plt.subplots(1, len(instances.PLANTED_CLUSTERS), figsize=(16 / 2.54, 6.2 / 2.54), sharey=True)
     values = [y for r in sel for y in series(r, tables.LS_ALGO.get(r['c'])) if y > 0]
     floor = 10 ** math.floor(math.log10(min(values))) / 1.6 if values else 1e-3  # нижняя граница оси и место нулей
     for ax, c in zip(axes, instances.PLANTED_CLUSTERS):
-        by_q = {r['q']: r for r in sel if r['c'] == c}
+        by_q = {}
+        for r in sel:
+            if r['c'] == c:
+                by_q.setdefault(r['q'], []).append(r)
         ls = tables.LS_ALGO.get(c)
 
         def draw(value, style):
             # по точке на каждое q; NaN — нет точки, линия рвётся; 0 — на нижней границе
-            ys = [value(by_q[q]) if q in by_q else None for q in instances.PLANTED_NOISE]
+            ys = [mean(by_q[q], value) if q in by_q else None for q in instances.PLANTED_NOISE]
             ax.plot(instances.PLANTED_NOISE, [math.nan if y is None else max(y, floor) for y in ys], clip_on=False,
                     **style)
 

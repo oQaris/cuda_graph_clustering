@@ -7,8 +7,8 @@ import math
 import os
 import sys
 
-from instances import (COMPARE_SET, EXACT_MAX_N, GNP_DENSITIES, GNP_KS, LP_MAX_N, REAL_GROUPS, RESULTS, ROOT,
-                       gnp_name, instances)
+from instances import (EXACT_MAX_N, GNP_DENSITIES, GNP_KS, LP_MAX_N, REAL_GROUPS, RESULTS, ROOT, SEEDS, gnp_name,
+                       instances, planted_name)
 from run import PBILS_RUNS
 
 TABLES = os.path.join(ROOT, 'docs', 'compare', 'article', 'tables')
@@ -62,8 +62,9 @@ def collect():
 
     def row(name, k):
         if (name, k) not in rows:
-            rows[(name, k)] = {'instance': name, 'k': k, 'family': meta[name]['family'], 'p': meta[name].get('p'),
-                               'group': meta[name].get('group'), 'n': meta[name].get('n')}
+            m = meta[name]
+            rows[(name, k)] = {'instance': name, 'k': k, 'family': m['family'], 'p': m.get('p'), 'c': m.get('c'),
+                               'q': m.get('q'), 'seed': m.get('seed'), 'group': m.get('group'), 'n': m.get('n')}
         return rows[(name, k)]
 
     # bounds_free.jsonl (docs/compare/bounds_free.py): те же оценки с --free on на графах, где bin/bounds пропустил
@@ -143,9 +144,9 @@ def collect():
         assert x['instance'] in certified, f'λ₁(J + Diag z) не подтверждено: {x["instance"]}'
         for k, b in x['k'].items():
             r = row(x['instance'], int(k))
-            # spectral_bounds.jsonl (spec0) на повторных графах не считается
-            assert COMPARE_SET == 'replicas' or b['sign'] == r['spec0'], (x['instance'], k)
+            assert b['sign'] == r['spec0'], (x['instance'], k)
             r.update(spec=b['shift'], spec_t=x['seconds'], spec_method=x['method'])
+    apply_limit_rule(rows)
     for r in rows.values():
         # CSW на GPU [BR26] — тот же алгоритм: его значение берётся, если версия на CPU не уложилась в лимит
         if r.get('csw_gpu_f') is not None and r.get('csw_f') is None:
@@ -189,6 +190,84 @@ def collect():
     return rows
 
 
+LIMIT_ALGOS = ('iin', 'csw', 'csw_gpu', 'a1', 'a2')
+
+
+def apply_limit_rule(rows):
+    # П. sec:setup: на G(n, p) и зашумлённых кластерных графах алгоритм, превысивший лимит хотя бы на одном графе, при
+    # том же семействе (p или c, q) и k не учитывается на графах с этим и большим n (run.py их и не запускает, кроме
+    # уже посчитанных раньше, — они получают статус dropped). A3 следует за A2.
+    first = {}
+    for r in rows.values():
+        if r['family'] != 'real':
+            for alg in LIMIT_ALGOS:
+                if r.get(alg + '_status') == 'timeout':
+                    key = (r['family'], r['k'], alg)
+                    first[key] = min(first.get(key, math.inf), r['n'])
+    for r in rows.values():
+        if r['family'] == 'real':
+            continue
+        for alg in LIMIT_ALGOS:
+            if r['n'] >= first.get((r['family'], r['k'], alg), math.inf) and r.get(alg + '_status') == 'ok':
+                for tag in (alg, 'a3') if alg == 'a2' else (alg,):
+                    r[tag + '_status'] = 'dropped' if tag == alg else 'skipped'
+                    r.pop(tag + '_f', None)
+                    r.pop(tag + '_t', None)
+
+
+def config_name(r):
+    # набор параметров графа: имя графа с seed 1
+    if r['family'].startswith('gnp'):
+        return gnp_name(r['n'], r['p'])
+    if r['family'].startswith('planted'):
+        return planted_name(r['n'], r['c'], r['q'])
+    return r['instance']
+
+
+# Величины, которые считаются на каждом графе и усредняются по графам набора (таблицы и рисунки): отношение f/L для
+# PBILS, отношения оценок к OPT или значению PBILS (bound_ratio), превышение значений алгоритмов над значением PBILS, %.
+def derived(r):
+    out = {}
+    if r.get('pbils_f') and r.get('lb'):
+        out['pbils_ratio'] = r['pbils_f'] / r['lb']
+    for key in LB_KEYS:
+        out['ratio_' + key] = bound_ratio(r, key)
+    for alg in ('iin', 'csw', 'a1', 'a2', 'a3'):
+        if r.get(alg + '_f') is not None and r.get('pbils_f'):
+            out['excess_' + alg] = 100 * (r[alg + '_f'] - r['pbils_f']) / r['pbils_f']
+    return out
+
+
+def aggregate(rows):
+    # Строки таблиц и точки рисунков: на G(n, p) и зашумлённых кластерных графах — средние по графам набора
+    # параметров (ключ — имя графа с seed 1 и k), на графах реальных систем — сами строки. Числовая величина
+    # усредняется, если она есть на всех графах набора; статус алгоритма — ok, если он уложился в лимит на всех
+    # графах, timeout, если хотя бы на одном превысил лимит (или его решение не учитывается по apply_limit_rule).
+    groups = {}
+    for r in rows.values():
+        groups.setdefault((config_name(r), r['k']), []).append(r)
+    agg = {}
+    for key, rs in groups.items():
+        rs = [dict(r, **derived(r)) for r in rs]
+        if rs[0]['family'] == 'real':
+            agg[key] = rs[0]
+            continue
+        assert len(rs) == len(SEEDS), (key, len(rs))
+        a = {f: rs[0][f] for f in ('family', 'p', 'c', 'q', 'n', 'group', 'k')}
+        a.update(instance=key[0], graphs=len(rs))
+        fields = {f for r in rs for f, v in r.items()
+                  if isinstance(v, (int, float)) and not isinstance(v, bool) and f not in a and f != 'seed'}
+        for f in fields:
+            vals = [r.get(f) for r in rs]
+            a[f] = sum(vals) / len(vals) if None not in vals else None
+        for f in {f for r in rs for f in r if f.endswith('_status')}:
+            st = [r.get(f) for r in rs]
+            a[f] = ('ok' if all(s == 'ok' for s in st) else 'timeout' if any(s in ('timeout', 'dropped') for s in st)
+                    else next(s for s in st if s is not None))
+        agg[key] = a
+    return agg
+
+
 # ---------- формат ----------
 
 def num(x):
@@ -221,6 +300,15 @@ def sec(t, ceil=False, floor=False):
     if floor:
         t = -up(-t, digits)
     return f'{t:.{digits}f}'.replace('.', '{,}')
+
+
+def times_word(hi):
+    # «в … раз» или «в … раза»: слово согласуется с верхним концом диапазона, записанным в тексте (дробное, с
+    # десятичной запятой {,}, — «раза»; \, — пробел между разрядами)
+    if '{,}' in hi:
+        return 'раза'
+    x = int(hi.replace('\\,', ''))
+    return 'раза' if x % 10 in (2, 3, 4) and x % 100 not in (12, 13, 14) else 'раз'
 
 
 def ratio(a, b):
@@ -312,7 +400,8 @@ def table_algorithms(rows, items, label, with_spectral=False):
             r = rows[(name, k)]
             vals = [caption if k == ks[0] else '', str(k), num(r.get('lb'))]
             vals += approx_cells(r)
-            vals += [num(r.get('pbils_f')), sec(r.get('pbils_t')), ratio(r.get('pbils_f'), r.get('lb'))]
+            vals += [num(r.get('pbils_f')), sec(r.get('pbils_t')),
+                     '---' if r.get('pbils_ratio') is None else f"{r['pbils_ratio']:.3f}".replace('.', '{,}')]
             if with_spectral:
                 vals += [share(r.get('pbils_f'), r.get('lb'), r.get('m')), num(r.get('spectral_f'))]
             lines.append(cells(vals) + ' \\\\')
@@ -482,6 +571,7 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
           and r['n'] >= 33227], 1, 'CswPbilsReal')
     span([r[LS_ALGO[r['k']] + '_t'] / r['pbils_t'] for r in gnp if r['k'] in LS_ALGO and r['n'] >= 1000
           and r.get(LS_ALGO[r['k']] + '_t') and r.get('pbils_t')], 0, 'GnpLsTime')
+    out['GnpLsTimeTimes'] = times_word(out['GnpLsTimeMax'])
     gp = [r['csw_gpu_t'] / r['pbils_t'] for r in real if r.get('csw_gpu_t') and r.get('pbils_t')
           and r['n'] >= 1000]
     out['CswGpuPbilsMin'] = one(-up(-min(gp), 1)) if gp else '---'
@@ -498,12 +588,13 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     where = f'всех {len(ra3)} графах' if fast == len(ra3) else f'{fast} из {len(ra3)} графов'
     out['RoadAThreeNote'] = (f', в том числе на {where} дорог и транспортных сетей, где значение A3 к тому же'
                              ' меньше') if fast else ''
-    # пример графа дорог при k = 2: на сколько значения спектрального деления, CSW и PBILS больше L; разность значений
-    # PBILS и спектрального деления — нижняя граница того, на сколько решение PBILS хуже оптимального
+    # пример графа дорог при k = 2: на сколько значения спектрального деления, CSW и PBILS больше L; разность лучшего
+    # из запусков PBILS и спектрального деления — нижняя граница того, на сколько каждое решение PBILS хуже оптимального
     ex = next(r for r in roads if r['instance'] == 'osm_spb' and r['k'] == 2)
     out.update(ExRoadSpecGap=num(ex['spectral_f'] - ex['lb']), ExRoadCswGap=num(ex['csw_f'] - ex['lb']),
-               ExRoadPbilsGap=num(ex['pbils_f'] - ex['lb']), ExRoadPbilsExcess=num(ex['pbils_f'] - ex['spectral_f']))
-    assert ex['spectral_f'] < ex['csw_f'] < ex['pbils_f']
+               ExRoadPbilsGap=num(ex['pbils_f'] - ex['lb']),
+               ExRoadPbilsExcess=num(ex['pbils_fmin'] - ex['spectral_f']))
+    assert ex['spectral_f'] < ex['csw_f'] < ex['pbils_fmin']
     assert all(round(x / ex['lb'], 3) == 1 for x in (ex['spectral_f'], ex['csw_f'], ex['pbils_f']))
     # пары, где хотя бы один учтённый запуск PBILS длился дольше лимита приближённых алгоритмов 600 с, и алгоритмы,
     # получившие там решение
@@ -540,6 +631,7 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     pe = [b_k(r['n'], r['k']) / r['m'] for r in real if r['n'] >= 2708]
     out['RealPairEdgeMin'] = whole(math.floor(min(pe))) if pe else '---'
     out['RealPairEdgeMax'] = whole(math.ceil(max(pe))) if pe else '---'
+    out['RealPairEdgeTimes'] = times_word(out['RealPairEdgeMax'])
     sc = [r for r in real if r['k'] == 2 and r.get('spectral_f') is not None and r.get('csw_f') is not None]
     out['SpectralCswPairs'] = len(sc)
     out['SpectralCswBetter'] = sum(r['spectral_f'] < r['csw_f'] for r in sc)
@@ -587,9 +679,15 @@ def write_numbers_spectral(rows, out, gnp, real, dec3):
     # больше оценки через число рёбер не более чем на RoadLbEdgesMax·m
     out['TimeSignRealMax'] = sec(max(r['spec_t'] for r in real), ceil=True)
     # проверка положительной определённости X − σI (check_sign_shift.py) во время оценки не входит: наибольшее время
-    worst = max(load('sign_shift_cert'), key=lambda c: c['seconds'])
+    cert = load('sign_shift_cert')
+    worst = max(cert, key=lambda c: c['seconds'])
     out['CertTimeMax'] = num(math.ceil(worst['seconds']))
     out['CertTimeMaxGraph'] = worst['instance'].replace('_', chr(92) + '_')
+    # п. sec:setup: разложение Холецкого на графах до CertCholMaxN вершин, закон инерции (ldl, schur) — на больших
+    chol = [c['n'] for c in cert if 'chol' in c]
+    inertia = [c['n'] for c in cert if 'chol' not in c]
+    assert chol and inertia and max(chol) < min(inertia), (max(chol), min(inertia))
+    out['CertCholMaxN'] = num(max(chol))
     shift_gain = [100 * (r['spec'] - r['spec0']) / r['pbils_f'] for r in gnp if r['n'] >= 1000]
     out['GnpShiftGainMax'] = f'{up(max(shift_gain), 2):.2f}'.replace('.', '{,}')
     roads = [r for r in real if r['instance'].startswith(('osm_', 'gtfs_', 'city_roads'))]
@@ -599,7 +697,8 @@ def write_numbers_spectral(rows, out, gnp, real, dec3):
     def pairs(sel):
         return sorted((r['instance'], r['k']) for r in sel)
 
-    assert all(r['spec'] == r['lb'] for r in gnp if r['n'] >= 100)
+    # L на G(n, p) от 100 вершин даёт матрица знаков, кроме пар, где наибольшая ЛП+ (write_numbers_bounds_text)
+    assert all(r['spec'] == r['lb'] or r['lp_plus'] == r['lb'] for r in gnp if r['n'] >= 100)
     # ЛП+ решена до оптимума (статус ok) на всех парах, где она решалась (п. sec:setup, подписи tab:bounds и
     # tab:boundsreal)
     assert all(r.get('lp_plus_status') in (None, 'ok') for r in rows.values()), \
@@ -631,7 +730,7 @@ def write_numbers_bounds_fig(rows, out):
     lp = [r for r in gnp if r.get('lp_plus_status') is not None]
     assert all(r['lp_plus_status'] == 'ok' for r in lp)
     slowest = max(lp, key=lambda r: r['lp_plus_t'])
-    assert (slowest['n'], slowest['k']) == (100, 5), 'текст: наибольшее время ЛП+ — при n = 100, k = 5'
+    assert slowest['n'] == 100, 'текст: наибольшее время ЛП+ — при n = 100'
     out['TimeLpPlusMax'] = sec(slowest['lp_plus_t'], ceil=True)
     # подпись рис. bounds_gnp: упаковка цепей вычислена на всех G(n, p) (часть — bounds_free.jsonl); там, где OPT
     # известен, среднее значение PBILS равно OPT
@@ -639,7 +738,7 @@ def write_numbers_bounds_fig(rows, out):
     assert all(r['pbils_f'] == r['opt'] for r in gnp if r.get('opt') is not None)
 
 
-def write_numbers_bounds_text(rows, out):
+def write_numbers_bounds_text(rows, agg, out):
     # Числа и проверки к пп. «Малые графы с известным оптимумом», «Нижние оценки» и «Случайные графы»: какая из пяти
     # оценок LB_KEYS наибольшая в каком режиме, как отношение f/L для PBILS зависит от n и k.
     def best5(r):
@@ -667,12 +766,21 @@ def write_numbers_bounds_text(rows, out):
     ratio = [best5(r)[0] / r['opt'] for r in small if r.get('opt')]
     out['ExactLbRatioMin'] = two(-up(-min(ratio), 2))
     out['ExactLbRatioMax'] = two(up(max(ratio), 2))
-    # G(n, p) от 100 вершин: наибольшая — только матрица знаков на всех парах
-    assert all(best5(r)[1] == {'spec'} for r in gnp if r['n'] >= 100)
-    # f/L для PBILS на G(n, p) от 100 вершин убывает с ростом n и растёт с ростом k; наибольшее значение при n = 10 000
+    # G(n, p) от 200 вершин: наибольшая — только матрица знаков на всех парах; при n = 100 — на всех, кроме пар, где
+    # наибольшая только ЛП+ (текст называет p и k таких пар)
+    assert all(best5(r)[1] == {'spec'} for r in gnp if r['n'] >= 200)
+    hundred = [r for r in gnp if r['n'] == 100]
+    lp_best = [r for r in hundred if best5(r)[1] != {'spec'}]
+    assert all(best5(r)[1] == {'lp_plus'} for r in lp_best), pairs(lp_best)
+    out['GnpHundredPairs'] = len(hundred)
+    out['GnpHundredSignBest'] = len(hundred) - len(lp_best)
+    assert len(lp_best) == 1, 'текст: при n = 100 матрица знаков наибольшая на всех парах, кроме одной'
+    # текст: «на одном из … графов G(100; p) при k = …» — исключение один граф, а не набор параметров
+    out['GnpHundredLpBestWhere'] = (f"$G(100;{pdec(lp_best[0]['p'])})$ при $k={lp_best[0]['k']}$" if lp_best else '---')
+    # среднее по графам набора отношение f/L для PBILS на G(n, p) от 100 вершин убывает с ростом n и растёт с ростом k;
+    # наибольшее значение при n = 10 000 — по каждому графу
     for p in GNP_DENSITIES:
-        gap = {(n, k): rows[(gnp_name(n, p), k)]['pbils_f'] / rows[(gnp_name(n, p), k)]['lb']
-               for n in GNP_MAIN for k in GNP_KS}
+        gap = {(n, k): agg[(gnp_name(n, p), k)]['pbils_ratio'] for n in GNP_MAIN for k in GNP_KS}
         for k in GNP_KS:
             assert all(gap[(a, k)] > gap[(b, k)] for a, b in zip(GNP_MAIN, GNP_MAIN[1:])), (p, k, gap)
         for n in GNP_MAIN:
@@ -715,10 +823,6 @@ def check_experiment_claims(rows):
     main = [r for r in rows.values() if main_family(r)]
     real = [r for r in main if r['family'] == 'real']
     roads = [r for r in real if r['instance'].startswith(('osm_', 'gtfs_', 'city_roads'))]
-    # G(n, p): CSW лучше среднего значения PBILS только там, где лучший запуск PBILS лучше CSW
-    gnp = [r for r in main if r['family'].startswith('gnp') and r['n'] >= 100]
-    assert all(r['pbils_fmin'] < r['csw_f'] for r in gnp if r['k'] == 2 and r.get('csw_f') is not None
-               and r['csw_f'] < r['pbils_f'])
     # LS₃ уменьшила значение A2 во всех случаях, где получено решение A3
     assert all(r['a3_f'] < r['a2_f'] for r in main if r.get('a3_f') is not None and r.get('a2_f') is not None)
     # графы дорог: m < 2n; CSW, A3 и спектральное деление лучше PBILS везде, где получены; спектральное деление
@@ -745,25 +849,27 @@ def check_experiment_claims(rows):
     check_connectivity_bound(rows)
 
 
-def write_numbers(rows):
-    # Числа, которые текст статьи берёт из данных: \newcommand{\Имя}{значение}.
-    out = {}
+def write_numbers(rows, agg):
+    # Числа, которые текст статьи берёт из данных: \newcommand{\Имя}{значение}. Диапазоны и счёт графов — по каждому
+    # графу (rows), зависимость от n и k — по средним по графам набора параметров (agg).
+    out = {'Graphs': len(SEEDS)}
     small = [r for r in rows.values() if r['family'].startswith('gnp') and r.get('n') and r['n'] <= EXACT_MAX_N]
     known = [r for r in small if r.get('opt') is not None]
     out['ExactPairs'] = len(small)
     out['ExactKnown'] = len(known)
     # малые графы: PBILS нашёл OPT в каждом запуске (среднее по запускам равно OPT); из приближённых алгоритмов OPT
-    # находил только CSW, во всех случаях с k = 2; наибольшее отношение значения к OPT для остальных алгоритмов
+    # находили только CSW и A3 (на скольких парах из скольких), N¹ₖ, A1 и A2 — ни разу; наибольшее отношение значения
+    # к OPT для каждого алгоритма
     assert all(r.get('pbils_f') == r['opt'] for r in known)
     for alg, word in ALGO_WORDS.items():
-        rs = [r[alg + '_f'] / r['opt'] for r in known if r.get(alg + '_f') is not None and r['opt'] > 0]
-        hits = sum(r.get(alg + '_f') == r['opt'] for r in known)
-        if alg == 'csw':
-            out['ExactCswPairs'] = sum(r.get('csw_f') is not None for r in known)
-            assert hits == out['ExactCswPairs']
+        sel = [r for r in known if r.get(alg + '_f') is not None]
+        out[f'Exact{word}Pairs'] = len(sel)
+        out[f'Exact{word}Opt'] = sum(r[alg + '_f'] == r['opt'] for r in sel)
+        out[f'Exact{word}Max'] = fmt_ratio(max(r[alg + '_f'] / r['opt'] for r in sel)) if sel else '---'
+        if alg in ('iin', 'a1', 'a2'):
+            assert out[f'Exact{word}Opt'] == 0, alg
         else:
-            out[f'Exact{word}Max'] = fmt_ratio(max(rs)) if rs else '---'
-            assert hits == 0, alg
+            assert 0 < out[f'Exact{word}Opt'] < len(sel), alg
     gnp = [r for r in rows.values() if r['family'].startswith('gnp') and r['n'] >= 100]
 
     def excess(sel, key):
@@ -773,8 +879,9 @@ def write_numbers(rows):
     # N¹ₖ против PBILS по всем плотностям; текст: больше всего при p = 0,1, то есть там все превышения больше, чем
     # при других p
     exc = excess(gnp, 'iin_f')
-    out['ExcessIinMin'] = f'{min(exc) + 0:.0f}'.replace('-0', '0') if exc else '---'
-    out['ExcessIinMax'] = f'{max(exc) + 0:.0f}'.replace('-0', '0') if exc else '---'
+    # концы диапазона наружу (п. sec:setup): нижний вниз, верхний вверх
+    out['ExcessIinMin'] = str(math.floor(min(exc))) if exc else '---'
+    out['ExcessIinMax'] = str(math.ceil(max(exc))) if exc else '---'
     by_p = {p: excess([r for r in gnp if r['p'] == p], 'iin_f') for p in GNP_DENSITIES}
     assert min(by_p[0.1]) > max(max(v) for p, v in by_p.items() if p != 0.1), by_p
     # f/L для PBILS при n ≥ 200 и при n = 100; границы диапазонов наружу: текст даёт верхнюю и как «не более чем в …»
@@ -849,6 +956,9 @@ def write_numbers(rows):
                 assert better == 0, 'текст: на G(n, p) значение A3 больше значения PBILS на всех графах'
             else:
                 out[f'{word_f}Ls{word_k}Better'] = better
+            if fam == 'gnp' and k == 2:
+                # из графов, где CSW лучше среднего значения PBILS: на скольких CSW лучше и лучшего из запусков PBILS
+                out['GnpLsTwoBetterAll'] = sum(r[ls + '_f'] < r['pbils_fmin'] for r in sel)
             out[f'{word_f}Ls{word_k}DiffMin'] = pct(diff[0], floor=True) if diff else '---'
             out[f'{word_f}Ls{word_k}DiffMax'] = pct(diff[-1], ceil=True) if diff else '---'
     # наибольшее превышение значения PBILS по G(n, p) от 100 вершин и графам реальных систем вместе (заключение: «не
@@ -861,7 +971,7 @@ def write_numbers(rows):
     write_numbers_experiment(rows, out, gnp, real, roads, dec3)
     write_numbers_spectral(rows, out, gnp, real, dec3)
     write_numbers_bounds_fig(rows, out)
-    write_numbers_bounds_text(rows, out)
+    write_numbers_bounds_text(rows, agg, out)
     check_experiment_claims(rows)
     lines = [f'\\newcommand{{\\{name}}}{{{value}}}' for name, value in out.items()]
     write('numbers', '\n'.join(lines) + '\n')
@@ -882,25 +992,27 @@ def main():
         w.writeheader()
         for key in sorted(rows):
             w.writerow(rows[key])
-    table_exact(rows)
-    table_graphs(rows)
+    # таблицы — по строкам aggregate: средние по графам набора параметров
+    agg = aggregate(rows)
+    table_exact(agg)
+    table_graphs(agg)
     for p in GNP_DENSITIES:
-        items = [(gnp_name(n, p), num(n)) for n in GNP_MAIN if (gnp_name(n, p), 2) in rows]
-        table_algorithms(rows, items, f'gnp_p{p}')
+        items = [(gnp_name(n, p), num(n)) for n in GNP_MAIN if (gnp_name(n, p), 2) in agg]
+        table_algorithms(agg, items, f'gnp_p{p}')
     for group, (names, _) in REAL_GROUPS.items():
-        items = [(name, name.replace('_', '\\_')) for name in names if (name, 2) in rows]
-        table_algorithms(rows, items, f'real_{group}', with_spectral=True)
+        items = [(name, name.replace('_', '\\_')) for name in names if (name, 2) in agg]
+        table_algorithms(agg, items, f'real_{group}', with_spectral=True)
     k3_gnp = [(gnp_name(n, p), pdec(p) if n == GNP_MAIN[0] else '', num(n)) for p in GNP_DENSITIES for n in GNP_MAIN]
-    table_k3(rows, k3_gnp, 'k3_gnp')
-    k3_real = [(name, name.replace('_', '\\_'), num(rows.get((name, 3), {}).get('n')))
+    table_k3(agg, k3_gnp, 'k3_gnp')
+    k3_real = [(name, name.replace('_', '\\_'), num(agg.get((name, 3), {}).get('n')))
                for names, _ in REAL_GROUPS.values() for name in names]
-    table_k3(rows, k3_real, 'k3_real')
+    table_k3(agg, k3_real, 'k3_real')
     bound_items = [(gnp_name(n, p), f'{num(n)}; {pdec(p)}') for p in GNP_DENSITIES for n in (100, 1000, 10000)
-                   if (gnp_name(n, p), 2) in rows]
-    table_bounds(rows, bound_items, 'bounds_gnp')
-    real_small = [(name, name.replace('_', '\\_')) for name in REAL_GROUPS['small'][0] if (name, 2) in rows]
-    table_bounds(rows, real_small, 'bounds_real')
-    numbers = write_numbers(rows)
+                   if (gnp_name(n, p), 2) in agg]
+    table_bounds(agg, bound_items, 'bounds_gnp')
+    real_small = [(name, name.replace('_', '\\_')) for name in REAL_GROUPS['small'][0] if (name, 2) in agg]
+    table_bounds(agg, real_small, 'bounds_real')
+    numbers = write_numbers(rows, agg)
     print(f'строк в сводке: {len(rows)}; таблицы — {TABLES}')
     print(numbers)
 

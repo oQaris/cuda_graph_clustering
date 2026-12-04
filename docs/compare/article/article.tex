@@ -44,8 +44,9 @@
 \makeatletter\newcommand{\tabin}[1]{\@@input #1 }\makeatother
 \input{tables/numbers}  % числа из данных, docs/compare/tables.py
 \input{tables/numbers_planted}  % зашумлённые кластерные графы, docs/compare/tables_planted.py
-\input{tables/numbers_replicas}  % повторные графы, docs/compare/tables_replicas.py
-% рисунки встают рядом с текстом, который их обсуждает: два рисунка помещаются в верхнюю часть одной страницы
+% Рисунки и таблицы основного текста стоят ровно там, где они в исходнике (между абзацами, [H] пакета float), и не
+% разрывают фразу; таблицы приложения — плавающие, на страницах из одних таблиц.
+\usepackage{float}
 \renewcommand{\topfraction}{0.85}\renewcommand{\bottomfraction}{0.6}\renewcommand{\textfraction}{0.1}
 
 \title{Популяционный локальный поиск, нижние оценки и приближённые алгоритмы в~задаче кластеризации вершин графа}
