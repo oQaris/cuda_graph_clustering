@@ -28,8 +28,9 @@ APPROX_THREADS = 20
 APPROX_LIMIT = 600     # с на прогон приближённого алгоритма
 # k, при которых запускается алгоритм: N¹ₖ — при всех; CSW (bin/local_search) — при k = 2; A2 (bin/approx, вместе
 # с A3 = LS_3 из его ответа) и A1 (bin/local_search) — при k = 3. Наши реализации на GPU (bin/approx_gpu,
-# docs/compare/approx_gpu.cu): csw_cuda — CSW при k = 2, a3_cuda — A3 вместе с A2 при k = 3. N≤k и CSW из cc_gpu
-# (csw_gpu) больше не запускаются, их прежние строки в approx.jsonl таблицы не читают.
+# docs/compare/approx_gpu.cu): csw_cuda — CSW при k = 2, a3_cuda — A3 вместе с A2 при k = 3. N≤k больше не
+# запускается, его прежние строки в approx.jsonl таблицы не читают. CSW из cc_gpu [BR26] (csw_gpu) убрана из
+# сравнения вместе со своими строками в approx.jsonl (они есть в истории git до b426e3a).
 APPROX_KS = {'iin': (2, 3, 4, 5), 'csw': (2,), 'a1': (3,), 'a2': (3,), 'csw_cuda': (2,),
              'a3_cuda': (3,), 'nle': ()}
 BOUNDS_LIMIT = 600     # с на упаковку P3 и взвешенную оценку Ут.4
