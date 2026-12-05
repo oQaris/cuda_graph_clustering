@@ -28,11 +28,12 @@ APPROX_THREADS = 20
 APPROX_LIMIT = 600     # с на прогон приближённого алгоритма
 # k, при которых запускается алгоритм: N¹ₖ — при всех; CSW (bin/local_search) — при k = 2; A2 (bin/approx, вместе
 # с A3 = LS_3 из его ответа) и A1 (bin/local_search) — при k = 3. Наши реализации на GPU (bin/approx_gpu,
-# docs/compare/approx_gpu.cu): csw_cuda — CSW при k = 2, a3_cuda — A3 вместе с A2 при k = 3. N≤k больше не
+# docs/compare/approx_gpu.cu): csw_cuda — CSW при k = 2, a3_cuda — A3 вместе с A2 при k = 3, iin_cuda — N¹ₖ при
+# k ≥ 4 (тот же перебор, что у iin на CPU; iin при k = 2, 3 нужен для сравнения с CSW и A2). N≤k больше не
 # запускается, его прежние строки в approx.jsonl таблицы не читают. CSW из cc_gpu [BR26] (csw_gpu) убрана из
 # сравнения вместе со своими строками в approx.jsonl (они есть в истории git до b426e3a).
 APPROX_KS = {'iin': (2, 3, 4, 5), 'csw': (2,), 'a1': (3,), 'a2': (3,), 'csw_cuda': (2,),
-             'a3_cuda': (3,), 'nle': ()}
+             'a3_cuda': (3,), 'iin_cuda': (4, 5), 'nle': ()}
 BOUNDS_LIMIT = 600     # с на упаковку P3 и взвешенную оценку Ут.4
 LP_LIMIT = 7200        # с на пару (instance, k): ЛП+ с неравенствами для множеств U решается до 2725 с
 EXACT_LIMIT = 3600     # с; до 2026-12-03 было 600, нерешённые за 600 с пары пересчитаны с новым лимитом
@@ -136,8 +137,8 @@ def mode_approx(args):
     size = sizes()
     # (семейство, k, алгоритм) → наименьшее n, при котором алгоритм не уложился в лимит хотя бы на одном графе. На
     # G(n, p) и зашумлённых кластерных графах он не запускается на графах с этим и большим n (семейство общее для
-    # графов с разными seed). На реальных графах N¹ₖ при k ≤ 3 и наши CSW и A2 запускаются всегда, A1 и CSW на GPU
-    # пропускают графы больше этого n.
+    # графов с разными seed). На реальных графах N¹ₖ при k ≤ 3 и наши CSW и A2 запускаются всегда, N¹ₖ при k ≥ 4
+    # (на CPU и GPU) пропускает графы после первого превышения лимита, A1 — графы больше этого n.
     stalled = {}
     for r in done.values():
         if r['status'] in ('timeout', 'skipped'):
@@ -153,7 +154,7 @@ def mode_approx(args):
                 base = {'instance': inst['name'], 'family': inst['family'], 'k': k, 'algorithm': alg}
                 if inst['family'] != 'real':
                     skip = size(inst) >= stalled.get(chain, float('inf'))
-                elif alg == 'iin':
+                elif alg in ('iin', 'iin_cuda'):
                     skip = chain in stalled and k >= 4
                 elif alg in ('csw', 'a2', 'csw_cuda', 'a3_cuda'):
                     skip = False
@@ -161,12 +162,13 @@ def mode_approx(args):
                     skip = size(inst) > stalled.get(chain, float('inf'))
                 if skip:
                     rec = dict(base, status='skipped', reason='при меньшем n превышен лимит')
-                elif alg in ('csw_cuda', 'a3_cuda'):
-                    # наши CSW и A3 (с A2) на GPU; лимит времени — у самой программы
-                    cmd = [exe('approx_gpu'), '--algorithm', alg.split('_')[0], inst['flag'], inst['path'],
-                           '--time-limit', str(APPROX_LIMIT)]
+                elif alg in ('csw_cuda', 'a3_cuda', 'iin_cuda'):
+                    # наши CSW, A3 (с A2) и N¹ₖ на GPU; лимит времени — у самой программы
+                    cmd = ([exe('approx_gpu'), '--algorithm', alg.split('_')[0]]
+                           + (['--k', str(k)] if alg == 'iin_cuda' else [])
+                           + [inst['flag'], inst['path'], '--time-limit', str(APPROX_LIMIT)])
                     env = dict(os.environ, CUDA_VISIBLE_DEVICES=str(args.card))
-                    # поле algorithm программы (csw, a3) заменяется меткой запуска: у CPU-версий метки csw и a3
+                    # поле algorithm программы (csw, a3, iin) заменяется меткой запуска: у CPU-версий метки csw, a3, iin
                     rec = dict(run_json(pinned(cmd, args.cores), env=env), **base, card=args.card)
                 else:
                     cmd = approx_command(alg, k, inst) + ['--threads', str(APPROX_THREADS), '--time-limit',

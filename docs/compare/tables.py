@@ -184,18 +184,19 @@ def collect():
             if fw is not None and fb is not None and fb > fw:
                 raise AssertionError(f'{better} хуже {worse}: {r}')
         # наши реализации на GPU (approx_gpu.cu) дают те же значения, что на CPU
-        for gpu, cpu in (('csw_cuda', 'csw'), ('a3_cuda', 'a3'), ('a2_cuda', 'a2')):
+        for gpu, cpu in (('csw_cuda', 'csw'), ('a3_cuda', 'a3'), ('a2_cuda', 'a2'), ('iin_cuda', 'iin')):
             if r.get(gpu + '_f') is not None and r.get(cpu + '_f') is not None:
                 assert r[gpu + '_f'] == r[cpu + '_f'], (r['instance'], r['k'], gpu, cpu)
-        # лучший при этом k приближённый алгоритм (apx): CSW и A3 — на GPU, N¹ₖ при k ≥ 4 — на CPU
-        tag = APX.get(r['k'], 'iin')
+        # лучший при этом k приближённый алгоритм (apx, см. APX), все на GPU: CSW (k = 2), A3 (k = 3), N¹ₖ (k ≥ 4)
+        tag = APX[r['k']]
         r.update(apx=tag, apx_status=r.get(tag + '_status'), apx_f=r.get(tag + '_f'), apx_t=r.get(tag + '_t'))
     return rows
 
 
-# Лучший приближённый алгоритм при данном k: CSW (k = 2) и A3 (k = 3) в наших реализациях на GPU, иначе N¹ₖ (CPU)
-APX = {2: 'csw_cuda', 3: 'a3_cuda'}
-LIMIT_ALGOS = ('iin', 'csw', 'a1', 'a2', 'csw_cuda', 'a3_cuda')
+# Лучший приближённый алгоритм при данном k, все в наших реализациях на GPU: CSW (k = 2), A3 (k = 3), N¹ₖ (k ≥ 4)
+APX = {2: 'csw_cuda', 3: 'a3_cuda', 4: 'iin_cuda', 5: 'iin_cuda'}
+APX_LS = (2, 3)  # k, при которых приближённый алгоритм — CSW или A3 (с локальным поиском)
+LIMIT_ALGOS = ('iin', 'csw', 'a1', 'a2', 'csw_cuda', 'a3_cuda', 'iin_cuda')
 
 
 def apply_limit_rule(rows):
@@ -517,7 +518,7 @@ def times_span(out, word, values):
 
 def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     # Числа раздела «Вычислительный эксперимент» о приближённых алгоритмах: gnp — G(n, p) от 100 вершин, roads — графы
-    # дорог и транспортных сетей. Приближённый алгоритм при данном k — APX: наши CSW и A3 на GPU, N¹ₖ при k ≥ 4 на CPU.
+    # дорог и транспортных сетей. Приближённый алгоритм при данном k — APX: наши CSW, A3 и N¹ₖ (k ≥ 4), все на GPU.
     def span(values, digits, word):
         # диапазон в тексте округляется наружу: нижний конец вниз, верхний вверх, digits знаков после запятой
         def fmt(x):
@@ -536,7 +537,8 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
 
     words = {2: 'CSW', 3: 'A3'}
     # N¹ₖ (k ≥ 4) против PBILS на графах реальных систем: во сколько раз значение больше (текст: больше на всех графах)
-    iin = [r['iin_f'] / r['pbils_f'] for r in real if r['k'] >= 4 and r.get('iin_f') is not None and r.get('pbils_f')]
+    iin = [r['iin_cuda_f'] / r['pbils_f'] for r in real if r['k'] >= 4 and r.get('iin_cuda_f') is not None
+           and r.get('pbils_f')]
     assert all(x > 1 for x in iin)
     span(iin, 3, 'RealIinP')
     # (f − L)/m для CSW и A3 и для PBILS на графах дорог, где получены решения CSW и A3
@@ -569,12 +571,12 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
                                      and r.get('csw_cuda_t') and r['n'] >= 33227])
     # G(n, p) от 5000 вершин: во сколько раз CSW (k = 2) и A3 (k = 3) дольше PBILS; на графах из 1000 и 2000 вершин —
     # наибольшее время CSW и A3 и PBILS при всех k
-    gl = [r[APX[r['k']] + '_t'] / r['pbils_t'] for r in gnp if r['k'] in APX and r['n'] >= 5000
+    gl = [r[APX[r['k']] + '_t'] / r['pbils_t'] for r in gnp if r['k'] in APX_LS and r['n'] >= 5000
           and r.get(APX[r['k']] + '_t') and r.get('pbils_t')]
     assert all(x > 1 for x in gl), 'текст: на G(n, p) от 5000 вершин PBILS быстрее CSW и A3'
     times_span(out, 'GnpLsTime', gl)
     mid = [r for r in gnp if 1000 <= r['n'] <= 2000]
-    small_t = ([r[APX[r['k']] + '_t'] for r in mid if r['k'] in APX and r.get(APX[r['k']] + '_t')]
+    small_t = ([r[APX[r['k']] + '_t'] for r in mid if r['k'] in APX_LS and r.get(APX[r['k']] + '_t')]
                + [r['pbils_t'] for r in mid if r.get('pbils_t')])
     out['GnpSmallTimeMax'] = sec(max(small_t), ceil=True)
     # A3 против PBILS по времени на графах реальных систем от 2708 вершин
@@ -609,7 +611,7 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     groups = sorted(by_k.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     assert len(groups) <= 2, groups
     out['PbilsOverList'] = ', а '.join(f'при $k={k}$ на ' + and_list(v) for k, v in groups)
-    ls_over = [r for r in over if r['k'] in APX and r.get(APX[r['k']] + '_f') is not None]
+    ls_over = [r for r in over if r['k'] in APX_LS and r.get(APX[r['k']] + '_f') is not None]
     if not ls_over:
         out['PbilsOverNote'] = '; на этих парах CSW и A3 не получили решений'
     else:
@@ -662,6 +664,13 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     cswcg = [r['csw_t'] / r['csw_cuda_t'] for r in everything if r['family'] != 'real' and both(r, 'csw', 'csw_cuda')]
     assert min(cswcg) > 1
     times_span(out, 'CpuGpuCsw', cswcg)
+    # N¹ₖ: CPU (20 потоков) против GPU на графах от 1000 вершин, где уложились обе реализации; текст: такие пары есть
+    # только у N¹₄ на G(n, p)
+    sel = [r for r in everything if r['k'] >= 4 and both(r, 'iin', 'iin_cuda')]
+    assert {(r['k'], r['family'][:3]) for r in sel} == {(4, 'gnp')}, {(r['k'], r['family']) for r in sel}
+    iincg = [r['iin_t'] / r['iin_cuda_t'] for r in sel]
+    assert min(iincg) > 1
+    times_span(out, 'CpuGpuIin', iincg)
     cswreal = [r['csw_t'] / r['csw_cuda_t'] for r in everything if r['family'] == 'real' and both(r, 'csw', 'csw_cuda')]
     out['CswRealCpuGpuMax'] = times_hi(max(max(x, 1 / x) for x in cswreal))
     # текст: на части графов реальных систем CSW на CPU быстрее, чем на GPU
@@ -670,7 +679,7 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     assert 0 < out['CswRealCpuFaster'] < len(cswreal)
     # выводы о времени по CPU-версиям те же, что по GPU: на случайных и зашумлённых кластерных графах от 5000 вершин
     # PBILS быстрее CSW и A3, на графах реальных систем от 2708 вершин A3 быстрее PBILS на большинстве графов
-    big_syn = [r for r in everything if r['family'] != 'real' and r['n'] >= 5000 and r['k'] in APX]
+    big_syn = [r for r in everything if r['family'] != 'real' and r['n'] >= 5000 and r['k'] in APX_LS]
     for tag in ('csw', 'a3', 'csw_cuda', 'a3_cuda'):
         assert all(r['pbils_t'] < r[tag + '_t'] for r in big_syn if r.get(tag + '_status') == 'ok'), tag
     for tag in ('a3', 'a3_cuda'):
@@ -875,14 +884,15 @@ def check_experiment_claims(rows):
     # получено на всех графах дорог и лучше и CSW
     assert all(r['a3_cuda_f'] < r['a2_cuda_f'] for r in main if r.get('a3_cuda_f') is not None)
     assert all(r['m'] < 2 * r['n'] for r in roads)
-    for k, ls in APX.items():
+    for k in (2, 3):  # CSW и A3
+        ls = APX[k]
         assert all(r[ls + '_f'] < r['pbils_f'] for r in roads if r['k'] == k and r.get(ls + '_f') is not None)
     sp = [r for r in roads if r['k'] == 2]
     assert sp and all(r.get('spectral_f') is not None and r['spectral_f'] < r['pbils_f'] for r in sp)
     assert all(r['spectral_f'] < r['csw_cuda_f'] for r in sp if r.get('csw_cuda_f') is not None)
     # PBILS получил решения на всех графах при всех k
     # CSW и A3 на GPU запускались на всех графах реальных систем (п. sec:setup)
-    assert all(r.get(APX[r['k']] + '_status') in ('ok', 'timeout') for r in real if r['k'] in APX)
+    assert all(r.get(APX[r['k']] + '_status') in ('ok', 'timeout') for r in real if r['k'] in (2, 3))
     assert all(r.get('pbils_f') is not None for r in main)
     check_connectivity_bound(rows)
 
@@ -898,12 +908,12 @@ def write_numbers(rows, agg):
     # малые графы: PBILS нашёл OPT в каждом запуске (среднее по запускам равно OPT); из приближённых алгоритмов OPT
     # находили CSW и A3 (на скольких парах из скольких), N¹ₖ при k ≥ 4 — ни разу; наибольшее отношение значения к OPT
     assert all(r.get('pbils_f') == r['opt'] for r in known)
-    for alg, word, ks in (('csw', 'Csw', (2,)), ('a3', 'AThree', (3,)), ('iin', 'Iin', (4, 5))):
+    for alg, word, ks in (('csw', 'Csw', (2,)), ('a3', 'AThree', (3,)), ('iin_cuda', 'Iin', (4, 5))):
         sel = [r for r in known if r['k'] in ks and r.get(alg + '_f') is not None]
         out[f'Exact{word}Pairs'] = len(sel)
         out[f'Exact{word}Opt'] = sum(r[alg + '_f'] == r['opt'] for r in sel)
         out[f'Exact{word}Max'] = fmt_ratio(max(r[alg + '_f'] / r['opt'] for r in sel)) if sel else '---'
-        if alg == 'iin':
+        if alg == 'iin_cuda':
             assert out[f'Exact{word}Opt'] == 0, alg
         else:
             assert 0 < out[f'Exact{word}Opt'] < len(sel), alg
@@ -924,11 +934,11 @@ def write_numbers(rows, agg):
     # N¹ₖ (k ≥ 4) против PBILS по всем плотностям; текст: больше всего при p = 0,1, то есть там все превышения больше,
     # чем при других p
     gnp4 = [r for r in gnp if r['k'] >= 4]
-    exc = excess(gnp4, 'iin_f')
+    exc = excess(gnp4, 'iin_cuda_f')
     # концы диапазона наружу (п. sec:setup): нижний вниз, верхний вверх
     out['ExcessIinMin'] = str(math.floor(min(exc))) if exc else '---'
     out['ExcessIinMax'] = str(math.ceil(max(exc))) if exc else '---'
-    by_p = {p: excess([r for r in gnp4 if r['p'] == p], 'iin_f') for p in GNP_DENSITIES}
+    by_p = {p: excess([r for r in gnp4 if r['p'] == p], 'iin_cuda_f') for p in GNP_DENSITIES}
     assert min(by_p[0.1]) > max(max(v) for p, v in by_p.items() if p != 0.1), by_p
     # f/L для PBILS при n ≥ 200 и при n = 100; границы диапазонов наружу: текст даёт верхнюю и как «не более чем в …»
     for word, sel in (('Gnp', [r for r in gnp if r['n'] >= 200]), ('Hundred', [r for r in gnp if r['n'] == 100])):
@@ -936,7 +946,7 @@ def write_numbers(rows, agg):
         out[f'Gap{word}Min'] = dec3(-up(-min(gaps), 3)) if gaps else '---'
         out[f'Gap{word}Max'] = dec3(up(max(gaps), 3)) if gaps else '---'
     # Наибольшее n, при котором алгоритм уложился в лимит, по плотностям: диапазон «от … до …» или одно число.
-    for alg, k, word in [('iin', 4, 'IinFour'), ('iin', 5, 'IinFive'), ('csw_cuda', 2, 'Csw'),
+    for alg, k, word in [('iin_cuda', 4, 'IinFour'), ('iin_cuda', 5, 'IinFive'), ('csw_cuda', 2, 'Csw'),
                          ('a3_cuda', 3, 'AThree')]:
         done = {}
         for r in gnp:
@@ -945,6 +955,9 @@ def write_numbers(rows, agg):
         lo = num_text(min(done.values())) if done else '---'
         hi = num_text(max(done.values())) if done else '---'
         out[f'MaxN{word}'] = f'${lo}$' if lo == hi else f'${lo}$--${hi}$'
+    # текст п. sec:gnp: граница N¹ₖ одна для всех p или зависит от p
+    same = '--' not in out['MaxNIinFour'] and '--' not in out['MaxNIinFive']
+    out['MaxNIinByP'] = 'при всех~$p$' if same else 'в зависимости от~$p$'
     # самый долгий учтённый запуск PBILS на G(n, p)
     out['PbilsMaxTimeGnp'] = sec(max((r['pbils_tmax'] for r in gnp if r.get('pbils_tmax')), default=None), ceil=True)
     real = [r for r in rows.values() if r['family'] == 'real']
@@ -952,7 +965,7 @@ def write_numbers(rows, agg):
     # N¹₅ на графах реальных систем при k = 5 и где он уложился в лимит
     five = [r for r in real if r['k'] == 5]
     out['RealPairsFive'] = len(five)
-    out['RealDoneIinFive'] = sum(r.get('iin_status') == 'ok' for r in five)
+    out['RealDoneIinFive'] = sum(r.get('iin_cuda_status') == 'ok' for r in five)
     gap = [(r['pbils_f'] - r['lb']) / r['m'] for r in real if r.get('pbils_f') and r.get('lb') and r['n'] >= 2708]
     out['RealGapEdgesMin'] = dec3(-up(-min(gap), 3)) if gap else '---'
     out['RealGapEdgesMax'] = dec3(up(max(gap), 3)) if gap else '---'
@@ -1007,7 +1020,7 @@ def write_numbers(rows, agg):
     assert out['RealSpecBestPairs'] >= 0.85 * out['RealBigPairs']
     assert 2 * out['RealAThreeFaster'] > out['RealAThreeTimePairs']
     assert float(out['GainShareMin'].replace('{,}', '.')) > 0.5
-    iin5 = [r['n'] for r in rows.values() if r['k'] == 5 and r.get('iin_status') == 'ok']
+    iin5 = [r['n'] for r in rows.values() if r['k'] == 5 and r.get('iin_cuda_status') == 'ok']
     assert max(iin5) <= 1222, 'заключение: N¹₅ уложился в лимит лишь на небольших графах'
     assert out['GnpLsTwoBetter'] > 0
     # «на графах реальных систем он почти всегда быстрее CSW»: исключений не больше одного

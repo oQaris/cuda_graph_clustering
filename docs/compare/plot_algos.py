@@ -36,7 +36,8 @@ def main():
         for i, k in enumerate(GNP_KS):
             pts = [(n, x) for n in GNP_MAIN if (x := excess(p, n, k)) is not None]
             if pts:
-                ax.plot(*zip(*pts), color=COLORS[i], marker=MARKERS[i], markersize=4, linewidth=1.2)
+                # меньшие k поверх: крупный ромб N¹₅ виден вокруг треугольника N¹₄, где их значения совпадают
+                ax.plot(*zip(*pts), color=COLORS[i], marker=MARKERS[i], markersize=4, linewidth=1.2, zorder=10 - i)
         ax.set_xscale('log')
         ax.set_yscale('log')
         ax.set_ylim(min(values) / 1.6, 200)

@@ -5,14 +5,18 @@
 // вершина, затем меньший кластер. Режим (биты или списки) выбирается так же, как в approx.cpp, и считаются в нём те же
 // величины; на GPU блок ведёт одну u, а вершины x делят потоки блока.
 // --algorithm csw — CSW (k = 2) из local_search.cpp: старт из каждой вершины, спуск LS_2 тем же правилом, блок на старт.
+// --algorithm iin --k K — N¹ₖ (Ильев, Ильева, Навроцкая, ДАИО 2011) тем же перебором, что в approx.cpp, битами.
 // Время — от копирования графа на устройство до ответа; контекст CUDA создаётся до отсчёта, чтение графа и
 // построение списков и битов на хосте не входят, как и в approx.cpp.
 // Сборка: nvcc -O3 -std=c++17 --generate-code arch=compute_70,code=sm_70 approx_gpu.cu -o approx_gpu
-//   approx_gpu [--algorithm a3|csw] --graph G.txt | --edges G.edges [--time-limit 600] [--mode auto|bitset|lists]
-//              [--labels-out F]
+//   approx_gpu [--algorithm a3|csw|iin] [--k K] --graph G.txt | --edges G.edges [--time-limit 600]
+//              [--mode auto|bitset|lists] [--labels-out F]
 #include <cuda_runtime.h>
 
+#include <algorithm>
+#include <chrono>
 #include <cstdio>
+#include <thread>
 #include <string>
 #include <vector>
 
@@ -43,7 +47,7 @@ struct Cand {
   int carve;
 };
 
-__device__ __forceinline__ bool Better(long long c, long long k, long long bc, long long bk) {
+__host__ __device__ __forceinline__ bool Better(long long c, long long k, long long bc, long long bk) {
   return c < bc || (c == bc && k < bk);
 }
 
@@ -202,6 +206,304 @@ __global__ void KernelA2Bits(const u64* __restrict__ bits, int words, int n, lon
       }
     }
     BlockBest(best, bests, out + u);
+  }
+}
+
+// ---------- N¹ₖ ----------
+
+// Перебор N¹ₖ из approx.cpp (Node и Expand) битами, блок на первую опорную w₁. Узел глубины D — остаток R_D после D
+// опорных: его биты и d_{R_D} лежат в части scratch блока. Во внутреннем узле опорные w ∈ R_D идут по возрастанию, блок
+// считает d, t, vol опорной в G[R_D] и решает, как Expand: лист, кластер с остатком из не более чем двух вершин или
+// спуск. Узел глубины k − 2 даёт листья по всем x ∈ R_D (варп на x, как KernelA2Bits). Ключ кандидата — опорные
+// цифрами по основанию n + 1, нужен только для восстановления меток; stop поднимает хост по лимиту времени.
+constexpr int kIinMaxK = 8;
+// Строка не длиннее kNarrowWords слов (n ≤ 1024): поток считает вершину целиком, иначе слова строки делят потоки
+// варпа. При коротких строках второй способ занимает лишь words потоков варпа из 32.
+constexpr int kNarrowWords = 16;
+
+__device__ __forceinline__ long long PushKey(long long key, int v, int n) { return key * (n + 1) + (v + 1); }
+
+__device__ __forceinline__ bool InBits(const u64* r, int x) { return (r[x / 64] >> (x % 64)) & 1; }
+
+// d_R по всем x ∈ R (в d), |R| и m_R; варп на x.
+__device__ void EvalLevel(const u64* __restrict__ bits, int words, int n, const u64* r, int* d, long long* sums,
+                          long long* size, long long* edges) {
+  const int lane = threadIdx.x % kWarp, warp = threadIdx.x / kWarp, warps = blockDim.x / kWarp;
+  long long sum = 0;
+  if (words <= kNarrowWords) {
+    for (int x = threadIdx.x; x < n; x += blockDim.x) {
+      if (!InBits(r, x)) continue;
+      const u64* rx = bits + (size_t)x * words;
+      int c = 0;
+      for (int j = 0; j < words; ++j) c += __popcll(rx[j] & r[j]);
+      d[x] = c;
+      sum += c;
+    }
+  } else {
+    for (int x = warp; x < n; x += warps) {
+      if (!InBits(r, x)) continue;
+      const u64* rx = bits + (size_t)x * words;
+      long long c = 0;
+      for (int j = lane; j < words; j += kWarp) c += __popcll(rx[j] & r[j]);
+      c = WarpSum(c);
+      if (lane == 0) d[x] = (int)c, sum += c;
+    }
+  }
+  long long cnt = 0;
+  for (int j = threadIdx.x; j < words; j += blockDim.x) cnt += __popcll(r[j]);
+  *edges = BlockSum(sum, sums) / 2;
+  *size = BlockSum(cnt, sums);
+}
+
+// d, t, vol опорной w в G[R] (R — r, d_R — dr; без dr степени d_R(y) считаются заново) всем блоком; nw — N_R(w) в
+// разделяемой памяти.
+__device__ void PivotStats(const u64* __restrict__ bits, int words, const u64* r, const int* dr, int w, u64* nw,
+                           long long* sums, long long* d, long long* t, long long* vol) {
+  const int lane = threadIdx.x % kWarp, warp = threadIdx.x / kWarp, warps = blockDim.x / kWarp;
+  const u64* rw = bits + (size_t)w * words;
+  long long dw = 0;
+  for (int j = threadIdx.x; j < words; j += blockDim.x) {
+    const u64 v = rw[j] & r[j];
+    nw[j] = v;
+    dw += __popcll(v);
+  }
+  *d = BlockSum(dw, sums);  // внутри — __syncthreads: nw готово
+  long long tt = 0, vv = 0;
+  int idx = 0;
+  const bool narrow = words <= kNarrowWords;
+  for (int j = 0; j < words; ++j) {
+    u64 word = nw[j];
+    while (word) {
+      const int y = j * 64 + __ffsll((long long)word) - 1;
+      word &= word - 1;
+      const u64* ry = bits + (size_t)y * words;
+      if (narrow) {  // поток на y
+        if (idx++ % (int)blockDim.x != (int)threadIdx.x) continue;
+        for (int q = 0; q < words; ++q) {
+          tt += __popcll(ry[q] & nw[q]);
+          if (!dr) vv += __popcll(ry[q] & r[q]);
+        }
+        if (dr) vv += dr[y];
+        continue;
+      }
+      if (idx++ % warps != warp) continue;
+      for (int q = lane; q < words; q += kWarp) {
+        tt += __popcll(ry[q] & nw[q]);
+        if (!dr) vv += __popcll(ry[q] & r[q]);
+      }
+      if (dr && lane == 0) vv += dr[y];
+    }
+  }
+  *t = BlockSum(tt, sums) / 2;
+  *vol = BlockSum(vv, sums);
+}
+
+// Задача блока — префикс из split первых опорных: при split = 1 это w₁ = idx, при split = 2 пара w₁ = idx / n,
+// w₂ = idx % n (задачи с w₂ ∉ R₁ пусты, кандидат самой w₁ без спуска предлагает задача с w₂ = 0). Дальше перебор
+// идёт внутри блока с уровня split. Лучший кандидат блока копится в out[blockIdx.x] через все запуски.
+// Narrow — строки не длиннее kNarrowWords слов: листья поток на x с N_R(x) в регистрах; в другом варианте ядра этих
+// регистров нет, и широкие строки идут без лишнего расхода регистров.
+template <bool Narrow>
+__global__ void KernelIin(const u64* __restrict__ bits, int words, int n, long long m, int k, int split,
+                          const int* __restrict__ deg, const long long* __restrict__ t_root,
+                          const long long* __restrict__ vol_root, long long i_begin, long long i_end,
+                          u64* rscratch, int* dscratch, const volatile int* stop, Cand* out,
+                          unsigned long long* done) {
+  extern __shared__ u64 sh[];
+  __shared__ long long sums[kWarp];
+  __shared__ Cand bests[kWarp];
+  __shared__ long long s_size[kIinMaxK], s_edges[kIinMaxK], s_acc[kIinMaxK], s_key[kIinMaxK];
+  __shared__ int s_pos[kIinMaxK];
+  __shared__ int s_w, s_stop;
+  const int lane = threadIdx.x % kWarp, warp = threadIdx.x / kWarp, warps = blockDim.x / kWarp;
+  u64* nw = sh;                                     // N_R(w) опорной внутреннего узла
+  u64* wb = sh + (size_t)(1 + warp) * words;        // N_R(x) варпа в узле с листьями
+  u64* rs = rscratch + (size_t)blockIdx.x * k * words;
+  int* ds = dscratch + (size_t)blockIdx.x * k * n;
+  Cand best = {kNone, kNone, 0};
+  // флаг лежит в памяти хоста, чтение идёт через шину: его читает один поток (блок выходит целиком) раз в kStopEvery
+  // шагов перебора
+  constexpr unsigned kStopEvery = 64;
+  unsigned steps = 0;
+  if (threadIdx.x == 0) s_stop = 0;
+  for (long long idx = i_begin + blockIdx.x; idx < i_end; idx += gridDim.x) {
+    if (steps++ % kStopEvery == 0) {
+      if (threadIdx.x == 0) s_stop = *stop;
+      __syncthreads();
+      if (s_stop) break;
+    }
+    const int w1 = split == 1 ? int(idx) : int(idx / n);
+    const int w2 = split == 1 ? -1 : int(idx % n);
+    // ρ-вклады и решение Expand для опорной w в узле глубины D по её d, t, vol в G[R_D]; true — спуск
+    auto expand = [&](int D, int w, long long d, long long t, long long vol) -> bool {
+      const long long a = d + 1, e_v = d + t, vol_v = d + vol;
+      const long long cluster = PairsD(a) - e_v + (vol_v - 2 * e_v);
+      const long long rest = s_size[D] - a;
+      const long long e_rest = s_edges[D] - vol_v + e_v;
+      const long long acc = s_acc[D];
+      const long long key = PushKey(s_key[D], w, n);
+      const bool deeper = D + 2 <= k - 1;
+      if (!deeper || rest == 0) {
+        if (threadIdx.x == 0 && Better(acc + cluster + PairsD(rest) - e_rest, key, best.cost, best.key))
+          best = {acc + cluster + PairsD(rest) - e_rest, key, 0};
+        return false;
+      }
+      if (rest <= 2) {
+        // P(G₁, i − 1) при |V(G₁)| ≤ 2 — сам G₁; две несмежные вершины — два кластера (лишняя опорная в ключе)
+        if (threadIdx.x == 0) {
+          const u64* rd = D == 0 ? nullptr : rs + (size_t)D * words;
+          const u64* rw = bits + (size_t)w * words;
+          int first = -1, second = -1;
+          for (int j = 0; j < words; ++j) {
+            u64 word = ~rw[j] & (rd ? rd[j] : ~0ull);
+            if (j == w / 64) word &= ~(1ull << (w % 64));
+            if (j == words - 1 && n % 64) word &= (1ull << (n % 64)) - 1;
+            while (word) {
+              const int y = j * 64 + __ffsll((long long)word) - 1;
+              word &= word - 1;
+              if (first < 0) first = y; else second = y;
+            }
+          }
+          const bool apart = second >= 0 && !InBits(bits + (size_t)first * words, second);
+          const long long kk = apart ? PushKey(key, first, n) : key;
+          if (Better(acc + cluster, kk, best.cost, best.key)) best = {acc + cluster, kk, 0};
+        }
+        return false;
+      }
+      // спуск: R_{D+1} = R_D \ N_{R_D}[w]
+      u64* child = rs + (size_t)(D + 1) * words;
+      const u64* rw = bits + (size_t)w * words;
+      for (int j = threadIdx.x; j < words; j += blockDim.x) {
+        u64 x = ~rw[j] & (D == 0 ? ~0ull : rs[(size_t)D * words + j]);
+        if (j == w / 64) x &= ~(1ull << (w % 64));
+        if (j == words - 1 && n % 64) x &= (1ull << (n % 64)) - 1;
+        child[j] = x;
+      }
+      if (threadIdx.x == 0) s_acc[D + 1] = acc + cluster, s_key[D + 1] = key, s_pos[D + 1] = 0;
+      if (D == 0 && split == 2) {
+        // R₁ нужен задаче только для опорной w₂: |R₁| и m_{R₁} уже известны, d_{R₁} не считается
+        if (threadIdx.x == 0) s_size[1] = rest, s_edges[1] = e_rest;
+        __syncthreads();
+        return true;
+      }
+      __syncthreads();
+      EvalLevel(bits, words, n, child, ds + (size_t)(D + 1) * n, sums, &s_size[D + 1], &s_edges[D + 1]);
+      return true;
+    };
+    if (threadIdx.x == 0) s_size[0] = n, s_edges[0] = m, s_acc[0] = 0, s_key[0] = 0;
+    __syncthreads();
+    const Cand saved = best;
+    int D = expand(0, w1, deg[w1], t_root[w1], vol_root[w1]) ? 1 : 0;
+    if (D == 0 && split == 2 && w2 != 0) best = saved;  // кандидат w₁ без спуска — только в задаче с w₂ = 0
+    __syncthreads();
+    if (split == 2) {
+      if (D == 1 && InBits(rs + words, w2)) {
+        long long d, t, vol;
+        PivotStats(bits, words, rs + words, nullptr, w2, nw, sums, &d, &t, &vol);
+        D = expand(1, w2, d, t, vol) ? 2 : 1;
+        __syncthreads();
+      }
+      if (D < 2) D = 0;  // уровень 1 перебирают другие задачи
+    }
+    while (D >= split && D > 0) {
+      if (steps++ % kStopEvery == 0) {
+        if (threadIdx.x == 0) s_stop = *stop;
+        __syncthreads();
+        if (s_stop) break;
+      }
+      const u64* r = rs + (size_t)D * words;
+      const int* dr = ds + (size_t)D * n;
+      if (Narrow && D == k - 2) {
+        // листья, узкие строки: поток на x, N_R(x) — в регистрах
+        for (int x = threadIdx.x; x < n; x += blockDim.x) {
+          if (!InBits(r, x)) continue;
+          const u64* rx = bits + (size_t)x * words;
+          u64 nx[kNarrowWords];
+#pragma unroll
+          for (int j = 0; j < kNarrowWords; ++j) nx[j] = j < words ? rx[j] & r[j] : 0;
+          long long t = 0, vol = 0;
+#pragma unroll
+          for (int j = 0; j < kNarrowWords; ++j) {
+            u64 word = nx[j];
+            while (word) {
+              const int y = j * 64 + __ffsll((long long)word) - 1;
+              word &= word - 1;
+              const u64* ry = bits + (size_t)y * words;
+#pragma unroll
+              for (int q = 0; q < kNarrowWords; ++q) {  // постоянные индексы: nx остаётся в регистрах
+                if (q < words) t += __popcll(ry[q] & nx[q]);
+              }
+              vol += dr[y];
+            }
+          }
+          const long long cost = SplitLeaf(dr[x], t / 2, vol, s_size[D], s_edges[D], s_acc[D]);
+          const long long key = PushKey(s_key[D], x, n);
+          if (Better(cost, key, best.cost, best.key)) best = {cost, key, 0};
+        }
+        __syncthreads();
+        --D;
+        continue;
+      }
+      if (D == k - 2) {
+        // листья: каждая x ∈ R_D — опорная последнего уровня, варп на x
+        for (int x = warp; x < n; x += warps) {
+          if (!InBits(r, x)) continue;
+          const u64* rx = bits + (size_t)x * words;
+          for (int j = lane; j < words; j += kWarp) wb[j] = rx[j] & r[j];
+          __syncwarp();
+          long long t = 0, vol = 0;
+          for (int j = 0; j < words; ++j) {
+            u64 word = wb[j];
+            while (word) {
+              const int y = j * 64 + __ffsll((long long)word) - 1;
+              word &= word - 1;
+              const u64* ry = bits + (size_t)y * words;
+              for (int q = lane; q < words; q += kWarp) t += __popcll(ry[q] & wb[q]);
+              vol += dr[y];
+            }
+          }
+          t = WarpSum(t);
+          __syncwarp();
+          if (lane == 0) {
+            const long long cost = SplitLeaf(dr[x], t / 2, vol, s_size[D], s_edges[D], s_acc[D]);
+            const long long key = PushKey(s_key[D], x, n);
+            if (Better(cost, key, best.cost, best.key)) best = {cost, key, 0};
+          }
+        }
+        __syncthreads();
+        --D;
+        continue;
+      }
+      // внутренний узел: следующая опорная после s_pos[D]
+      if (threadIdx.x == 0) {
+        int w = -1;
+        for (int x = s_pos[D]; x < n && w < 0; ++x) {
+          const u64 word = r[x / 64] >> (x % 64);
+          if (!word) x = (x / 64 + 1) * 64 - 1;
+          else x += __ffsll((long long)word) - 1, w = x;
+        }
+        s_w = w;
+        if (w >= 0) s_pos[D] = w + 1;
+      }
+      __syncthreads();
+      const int w = s_w;
+      if (w < 0) {
+        --D;
+        continue;
+      }
+      long long d, t, vol;
+      PivotStats(bits, words, r, dr, w, nw, sums, &d, &t, &vol);
+      if (expand(D, w, d, t, vol)) ++D;
+      __syncthreads();
+    }
+    if (s_stop) break;
+    if (threadIdx.x == 0) atomicAdd(done, 1ull);
+  }
+  // лучший кандидат блока за этот запуск — к накопленному в out[blockIdx.x]
+  __shared__ Cand merged;
+  BlockBest(best, bests, &merged);
+  if (threadIdx.x == 0 && Better(merged.cost, merged.key, out[blockIdx.x].cost, out[blockIdx.x].key)) {
+    out[blockIdx.x] = merged;
   }
 }
 
@@ -606,8 +908,135 @@ std::vector<int> PairLabels(const Graph& g, int u, int v) {
 
 struct Options {
   std::string algorithm = "a3", graph, edges, labels_out, mode = "auto";
+  int k = 0;
   double time_limit = 0;
 };
+
+std::vector<int> Labels(const Graph& g, const std::vector<int>& pivots) {
+  const int rest = int(pivots.size());
+  std::vector<int> lab(g.n, rest);
+  for (int j = 0; j < rest; ++j) {
+    const int v = pivots[j];
+    if (lab[v] != rest) throw std::runtime_error("pivot inside an earlier cluster");
+    lab[v] = j;
+    for (i64 i = g.start[v]; i < g.start[v + 1]; ++i) {
+      if (lab[g.nbr[i]] == rest) lab[g.nbr[i]] = j;
+    }
+  }
+  return lab;
+}
+
+// N¹ₖ (approx.cpp --algorithm iin) битами: первые опорные пакетами; по лимиту времени хост поднимает флаг в
+// отображённой памяти, и блоки выходят на ближайшем узле. Время — от копирования графа до ответа, как у A3.
+int RunIin(Graph& g, const Options& o, int sms, double load_seconds) {
+  const int n = g.n, k = o.k;
+  if (n <= 2) {  // P(G, k) при |V| ≤ 2 возвращает сам G
+    std::printf("{\"algorithm\": \"iin\", \"k\": %d, \"n\": %d, \"m\": %lld, \"f\": 0, \"status\": \"ok\", "
+                "\"seconds\": 0, \"device\": \"gpu\"}\n", k, n, g.m);
+    return 0;
+  }
+  double room = 1;
+  for (int i = 0; i < k; ++i) room *= double(n + 1);
+  if (room > 4e18) throw std::runtime_error("pivot key does not fit 64 bits");
+  int device = 0, shared_optin = 0;
+  CHECK(cudaGetDevice(&device));
+  CHECK(cudaDeviceGetAttribute(&shared_optin, cudaDevAttrMaxSharedMemoryPerBlockOptin, device));
+  int warps = 8;
+  const size_t row_bytes = size_t(g.words) * sizeof(u64);
+  while (warps > 1 && (1 + warps) * row_bytes > (size_t)shared_optin) warps /= 2;
+  if ((1 + warps) * row_bytes > (size_t)shared_optin) throw std::runtime_error("row too long");
+  const int block = warps * kWarp;
+  std::vector<int> deg(n);
+  for (int v = 0; v < n; ++v) deg[v] = g.Degree(v);
+  const double t0 = Now();
+  std::vector<u64> bits(g.bits.begin(), g.bits.end());
+  u64* d_bits = Upload(bits);
+  int* d_deg = Upload(deg);
+  long long* d_t = Zeros<long long>(n);
+  long long* d_vol = Zeros<long long>(n);
+  size_t shared = size_t(warps) * row_bytes;
+  CHECK(cudaFuncSetAttribute(KernelRootBits, cudaFuncAttributeMaxDynamicSharedMemorySize, (int)shared));
+  KernelRootBits<<<sms * 4, block, shared>>>(d_bits, g.words, n, d_deg, d_t, d_vol);
+  CHECK(cudaGetLastError());
+  shared = size_t(1 + warps) * row_bytes;
+  const bool narrow = g.words <= kNarrowWords;
+  const void* kernel = narrow ? (const void*)KernelIin<true> : (const void*)KernelIin<false>;
+  CHECK(cudaFuncSetAttribute(kernel, cudaFuncAttributeMaxDynamicSharedMemorySize, (int)shared));
+  int per_sm = 0;
+  CHECK(cudaOccupancyMaxActiveBlocksPerMultiprocessor(&per_sm, kernel, block, shared));
+  // задача блока — w₁ (k ≤ 3) или пара (w₁, w₂) (k ≥ 4): так блоков хватает и при больших k
+  const int split = k >= 4 ? 2 : 1;
+  const long long total = split == 1 ? (long long)n : (long long)n * n;
+  const int grid = int(std::max(1LL, std::min(total, (long long)sms * std::max(1, per_sm))));
+  u64* d_rs = Zeros<u64>(size_t(grid) * k * g.words);
+  int* d_ds = Zeros<int>(size_t(grid) * k * n);
+  std::vector<Cand> init(grid, Cand{kNone, kNone, 0});
+  Cand* d_res = Upload(init);
+  unsigned long long* d_done = Zeros<unsigned long long>(1);
+  int* stop_host = nullptr;
+  int* stop_dev = nullptr;
+  CHECK(cudaHostAlloc(&stop_host, sizeof(int), cudaHostAllocMapped));
+  *stop_host = 0;
+  CHECK(cudaHostGetDevicePointer(&stop_dev, stop_host, 0));
+  const double deadline = o.time_limit > 0 ? t0 + o.time_limit : 1e300;
+  long long begin = 0, batch = grid;
+  bool stopped = false;
+  while (begin < total && !stopped) {
+    const long long end = std::min(total, begin + batch);
+    const double tb = Now();
+    (narrow ? KernelIin<true> : KernelIin<false>)<<<grid, block, shared>>>(
+        d_bits, g.words, n, g.m, k, split, d_deg, d_t, d_vol, begin, end, d_rs, d_ds,
+                                       stop_dev, d_res, d_done);
+    CHECK(cudaGetLastError());
+    while (cudaStreamQuery(0) == cudaErrorNotReady) {
+      if (Now() > deadline && !*stop_host) {
+        *stop_host = 1;
+        stopped = true;
+      }
+      std::this_thread::sleep_for(std::chrono::milliseconds(2));
+    }
+    CHECK(cudaDeviceSynchronize());
+    begin = end;
+    if (Now() > deadline) stopped = true;
+    // пакет удлиняется до 10 с: в конце пакета блоки ждут самый долгий, а лимит времени соблюдает флаг stop
+    if (Now() - tb < 10) batch = std::min(total, batch * 2);
+  }
+  unsigned long long tasks_done = 0;
+  CHECK(cudaMemcpy(&tasks_done, d_done, sizeof(tasks_done), cudaMemcpyDeviceToHost));
+  std::vector<Cand> res(grid);
+  CHECK(cudaMemcpy(res.data(), d_res, grid * sizeof(Cand), cudaMemcpyDeviceToHost));
+  Cand best{kNone, kNone, 0};
+  for (const Cand& c : res) {
+    if (Better(c.cost, c.key, best.cost, best.key)) best = c;
+  }
+  const double seconds = Now() - t0;
+  const bool complete = (long long)tasks_done == total;
+  if (!complete || best.cost >= kNone) {
+    std::printf("{\"algorithm\": \"iin\", \"k\": %d, \"n\": %d, \"m\": %lld, \"f\": null, \"status\": \"timeout\", "
+                "\"seconds\": %.6f, \"tasks_done\": %llu, \"tasks\": %lld, \"device\": \"gpu\"}\n",
+                k, n, g.m, seconds, tasks_done, total);
+    return 0;
+  }
+  std::vector<int> pivots;
+  for (long long key = best.key; key > 0; key /= (n + 1)) pivots.push_back(int(key % (n + 1)) - 1);
+  std::reverse(pivots.begin(), pivots.end());
+  const std::vector<int> lab = Labels(g, pivots);
+  const i64 check = Cost(g, lab);
+  if (check != best.cost) {
+    std::fprintf(stderr, "N1k cost mismatch: search %lld, labels %lld\n", best.cost, check);
+    return 2;
+  }
+  if (!o.labels_out.empty()) {
+    std::ofstream out(o.labels_out);
+    for (int c : lab) out << c << '\n';
+  }
+  std::printf("{\"algorithm\": \"iin\", \"k\": %d, \"n\": %d, \"m\": %lld, \"f\": %lld, \"clusters\": %d, "
+              "\"pivots\": %d, \"status\": \"ok\", \"seconds\": %.6f, \"load_seconds\": %.3f, \"tasks\": %lld, "
+              "\"mode\": \"bitset\", \"grid\": %d, \"block\": %d, \"device\": \"gpu\"}\n",
+              k, n, g.m, best.cost, ClusterCount(lab), int(pivots.size()), seconds, load_seconds, total, grid,
+              block);
+  return 0;
+}
 
 // CSW: старты пакетами с проверкой лимита времени, затем лучший старт ещё раз, чтобы получить его метки. Время — от
 // копирования графа до меток, как у A3.
@@ -695,10 +1124,14 @@ Options Parse(int argc, char** argv) {
     else if (a == "--time-limit") o.time_limit = std::stod(next());
     else if (a == "--labels-out") o.labels_out = next();
     else if (a == "--mode") o.mode = next();
+    else if (a == "--k") o.k = std::stoi(next());
     else throw std::runtime_error("unknown option " + a);
   }
   if (o.graph.empty() == o.edges.empty()) throw std::runtime_error("one of --graph, --edges");
-  if (o.algorithm != "a3" && o.algorithm != "csw") throw std::runtime_error("--algorithm a3 | csw");
+  if (o.algorithm != "a3" && o.algorithm != "csw" && o.algorithm != "iin") {
+    throw std::runtime_error("--algorithm a3 | csw | iin");
+  }
+  if (o.algorithm == "iin" && (o.k < 2 || o.k > kIinMaxK)) throw std::runtime_error("iin: --k from 2 to 8");
   return o;
 }
 
@@ -709,7 +1142,7 @@ int main(int argc, char** argv) {
     const Options o = Parse(argc, argv);
     const double t_load = Now();
     Graph g = o.graph.empty() ? ReadEdges(o.edges) : ReadMatrix(o.graph);
-    if (g.n < 3) throw std::runtime_error("A2 needs n >= 3");
+    if (g.n < 3 && o.algorithm != "iin") throw std::runtime_error("A2 needs n >= 3");
     // тот же выбор режима, что в approx.cpp
     double list_cost = 0;
     for (int x = 0; x < g.n; ++x) {
@@ -722,6 +1155,10 @@ int main(int argc, char** argv) {
     const bool fits = double(g.n) * wordsd * 8 <= 8e9;
     bool use_bits = o.mode == "bitset" || (o.mode == "auto" && fits && double(g.m) * wordsd < list_cost);
     if (o.algorithm == "csw") use_bits = false;  // CSW идёт только по спискам смежности
+    if (o.algorithm == "iin") {  // N¹ₖ — только битами
+      if (!fits) throw std::runtime_error("iin: bitset does not fit");
+      use_bits = true;
+    }
     if (use_bits) BuildBits(g);
     std::vector<int> deg(g.n);
     for (int v = 0; v < g.n; ++v) deg[v] = g.Degree(v);
@@ -735,10 +1172,12 @@ int main(int argc, char** argv) {
     cudaFuncAttributes attributes;
     for (const void* kernel : {(const void*)KernelRootBits, (const void*)KernelA2Bits, (const void*)KernelRootLists,
                                (const void*)KernelA2Lists, (const void*)KernelCounts, (const void*)KernelDescend3,
-                               (const void*)KernelCsw}) {
+                               (const void*)KernelCsw, (const void*)KernelIin<true>,
+                               (const void*)KernelIin<false>}) {
       CHECK(cudaFuncGetAttributes(&attributes, kernel));
     }
     if (o.algorithm == "csw") return RunCsw(g, o, sms, load_seconds);
+    if (o.algorithm == "iin") return RunIin(g, o, sms, load_seconds);
     // разделяемая память битового режима: R и w каждого варпа по words слов
     int bit_warps = 8;
     const size_t row_bytes = size_t(g.words) * sizeof(u64);

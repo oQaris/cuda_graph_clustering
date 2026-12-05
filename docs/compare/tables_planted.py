@@ -13,12 +13,12 @@ BIG_N = 1000  # графы, на которых оптимум не ищется
 FIG_N = 1000  # n на рис. planted (docs/compare/plot_planted.py)
 C_WORDS = {2: 'Two', 3: 'Three', 5: 'Five'}  # c в именах макросов
 N_WORDS = {1000: 'Thousand', 5000: 'FiveThousand'}
-ALGO_WORDS = (('csw_cuda', 'Csw'), ('a3_cuda', 'AThree'), ('iin', 'Iin'))
+ALGO_WORDS = (('csw_cuda', 'Csw'), ('a3_cuda', 'AThree'), ('iin_cuda', 'Iin'))
 
 
 def algorithms(c):
-    # приближённый алгоритм при k = c (tables.APX): CSW при c = 2, A3 при c = 3 (оба на GPU), N¹ₖ при c ≥ 4
-    return (tables.APX.get(c, 'iin'),)
+    # приближённый алгоритм при k = c (tables.APX, все на GPU): CSW при c = 2, A3 при c = 3, N¹ₖ при c ≥ 4
+    return (tables.APX[c],)
 
 
 def planted_rows(rows):
@@ -221,7 +221,7 @@ def numbers(sel):
         equal = sum(r[alg + '_f'] == r['f_pl'] for r in ok)
         sm = [r for r in known if alg in algorithms(r['c']) and r.get(alg + '_status') == 'ok']
         sm_opt = sum(r[alg + '_f'] == r['opt'] for r in sm)
-        if alg == 'iin':
+        if alg == 'iin_cuda':
             # текст: N¹₅ (c = 5) не уложился в лимит (правило п. sec:setup) ни на одном графе с n ≥ BIG_N; на малых
             # графах нашёл оптимум в … из …
             assert not ok, 'N¹₅ уложился в лимит на графе с n ≥ 1000: текст устарел'
