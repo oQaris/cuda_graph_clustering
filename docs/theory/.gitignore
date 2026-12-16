@@ -1,0 +1,5 @@
+# сборка proofs.tex и журнал сканирования на GPU (данные — sbm_gpu_scan.csv)
+*.aux
+*.log
+*.out
+*.synctex.gz

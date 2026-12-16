@@ -1,0 +1,728 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage[T2A]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[russian]{babel}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{enumitem}
+\usepackage{hyperref}
+
+\newtheorem{theorem}{Теорема}
+\newtheorem{lemma}{Лемма}
+\newtheorem{corollary}{Следствие}
+\theoremstyle{definition}
+\newtheorem{definition}{Определение}
+\newtheorem{remark}{Замечание}
+\newtheorem{conjecture}{Гипотеза}
+
+\DeclareMathOperator{\tr}{tr}
+\DeclareMathOperator{\dist}{dist}
+\newcommand{\1}{\mathbf{1}}
+\newcommand{\fbar}{\bar F}
+\newcommand{\eps}{\varepsilon}
+\newcommand{\Bin}{\operatorname{Bin}}
+
+\title{Локальные оптимумы в задаче кластеризации графа\\с ограничением на число кластеров: строгие утверждения}
+\author{Черновик к диссертации, 2026-10-13}
+\date{}
+
+\begin{document}
+\maketitle
+
+\noindent\textbf{Статус.} Теорема~\ref{thm:known} известна [IIN11]; она приведена с доказательством, потому что на ней
+строится остальное. Теоремы~\ref{thm:cluster}--\ref{thm:randomstart} доказаны полностью; вероятностные теоремы опираются
+только на неравенство Хёфдинга, оценку нормы случайной матрицы через $\tfrac14$-сеть и оценку максимума
+биномиальной вероятности, которые приведены как леммы со ссылками. Раздел~\ref{sec:pivots}: оценка $2k-1$ из [IM26]
+с восстановленным доказательством и новая теорема~\ref{thm:rp} о случайных опорных вершинах, дающая гарантию для
+PBILS с посевом (следствие~\ref{cor:seed}). Не доказано (раздел~\ref{sec:open}): что спуск
+\emph{из случайной разметки} доходит до окрестности посаженного разбиения из теоремы~\ref{thm:planted}, и значение
+порога.
+
+\section{Постановка и обозначения}
+
+Граф $G=(V,E)$ без петель, $V=\{1,\dots,n\}$, $A$~--- матрица смежности, $m=|E|$, $\deg v$~--- степень.
+\emph{Разметка}~--- отображение $\ell\colon V\to[k]=\{1,\dots,k\}$; кластеры $C_j=\ell^{-1}(j)$, размеры $n_j=|C_j|$,
+пустые кластеры допускаются. Целевая функция $f(\ell)$~--- число пар $\{u,v\}$, $u\ne v$, таких что $A_{uv}=1$ и
+$\ell(u)\ne\ell(v)$ или $A_{uv}=0$ и $\ell(u)=\ell(v)$. $\mathrm{OPT}=\min_\ell f(\ell)$.
+
+Для $v\in V$ и $j\in[k]$ положим $s_j(v)=|N(v)\cap C_j|$ и
+\[
+  c_j(v)=|C_j\setminus\{v\}|+\deg v-2s_j(v)
+\]
+--- число разногласий у вершины $v$, если поместить её в кластер $j$, не меняя прочих меток. Величина $c_j(v)$ не
+зависит от метки самой $v$. Положим $J_{uv}=1-2A_{uv}$ при $u\ne v$ и $J_{vv}=0$; тогда
+$c_j(v)=\deg v+\sum_{u\ne v,\ \ell(u)=j}J_{vu}$.
+
+\begin{lemma}[{[IIN11, леммы 1--3]}]\label{lem:basic}
+Для любой разметки $\ell$:
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item $f(\ell)=\tfrac12\sum_{v}c_{\ell(v)}(v)$;
+\item перенос вершины $v$ из кластера $a$ в кластер $b$ меняет $f$ на $c_b(v)-c_a(v)=(n_b-n_a+1)-2(s_b(v)-s_a(v))$;
+\item $\sum_{j=1}^k c_j(v)=n-1+(k-2)\deg v$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) Каждое разногласие $\{u,v\}$ учтено в $c_{\ell(u)}(u)$ и в $c_{\ell(v)}(v)$. (b) Меняются только пары,
+содержащие $v$; до переноса их вклад $c_a(v)$, после~--- $c_b(v)$ (обе величины не зависят от метки $v$).
+(c) $\sum_j|C_j\setminus\{v\}|=n-1$, $\sum_j s_j(v)=\deg v$.
+\end{proof}
+
+\begin{definition}\label{def:lo}
+Разметка $\ell$~--- \emph{локальный оптимум}, если $c_{\ell(v)}(v)\le c_j(v)$ для всех $v$ и $j$, и \emph{строгий
+локальный оптимум}, если неравенства строгие при $j\ne\ell(v)$. Разметка $\ell$~--- \emph{строгий $t$-оптимум}, если
+$f(\ell')>f(\ell)$ для всякой $\ell'\ne\ell$, отличающейся от $\ell$ метками не более чем $t$ вершин.
+\emph{Спуск}~--- последовательность $\ell_0,\ell_1,\dots,\ell_T$, в которой $\ell_{i+1}$ получается из $\ell_i$
+переносом одной вершины, $f(\ell_{i+1})<f(\ell_i)$, а $\ell_T$~--- локальный оптимум.
+\end{definition}
+
+\begin{remark}
+Наискорейший спуск PBILS и спуск пачками несмежных ходов (в пачке $\Delta$ каждого хода пересчитывается по новым
+размерам кластеров) являются спусками в смысле определения~\ref{def:lo}. Спуск с <<пинком>> им не является: внутри
+серии $f$ может расти; но и он заканчивается в локальном оптимуме.
+\end{remark}
+
+Обозначим $\fbar=\binom n2/k+m(1-2/k)$. Это математическое ожидание $f$ при равновероятной и независимой разметке
+вершин: пара в одном кластере с вероятностью $1/k$.
+
+\section{Известная оценка}
+
+\begin{theorem}[{[IIN11, лемма 4 и теорема 1]}]\label{thm:known}
+Для любого графа и любого локального оптимума $\ell$
+\[
+  f(\ell)=\fbar-\tfrac12\sum_{v}\bigl(\bar c(v)-\min_j c_j(v)\bigr)\le\fbar,\qquad
+  \bar c(v)=\tfrac1k\sum_j c_j(v),
+\]
+и $f(\ell)-\mathrm{OPT}\le(1-\tfrac1k)(2m+\tfrac n2)$.
+\end{theorem}
+\begin{proof}
+По лемме~\ref{lem:basic}(c) $\tfrac12\sum_v\bar c(v)=\fbar$, а в локальном оптимуме $c_{\ell(v)}(v)=\min_jc_j(v)$;
+отсюда равенство по лемме~\ref{lem:basic}(a). Для второй оценки: для любой разметки $f\ge\sum_j\binom{n_j}{2}-m$
+(не-рёбра внутри кластеров), и $\sum_j\binom{n_j}2=\tfrac12(\sum_jn_j^2-n)\ge\tfrac12(n^2/k-n)$; значит
+$\mathrm{OPT}\ge n(n-k)/(2k)-m$, и разность с $\fbar$ равна $(1-\tfrac1k)(2m+\tfrac n2)$.
+\end{proof}
+
+\section{Детерминированные утверждения}
+
+\begin{theorem}\label{thm:cluster}
+Если $G$~--- объединение $r\le k$ непересекающихся клик, то любой локальный оптимум оптимален: $f(\ell)=0$.
+\end{theorem}
+\begin{proof}
+Пусть клика $Q$, $|Q|=q$, разрезана: $x\ge1$ её вершин в кластере $X$ и $y\ge1$ в кластере $Y\ne X$. Соседи вершины
+$v\in Q$~--- в точности $Q\setminus\{v\}$. Для $v\in Q\cap X$ из $c_X(v)\le c_Y(v)$ получаем
+$|X|-1+(q-1)-2(x-1)\le|Y|+(q-1)-2y$, то есть $|X|-|Y|\le2(x-y)-1$. Для $w\in Q\cap Y$ так же
+$|Y|-|X|\le2(y-x)-1$. Сложив, получаем $0\le-2$~--- противоречие. Значит, каждая клика лежит в одном кластере.
+
+Пусть кластер $X$ содержит не меньше двух клик. Непустых кластеров тогда не больше $r-1\le k-1$, и некоторый
+кластер $Y$ пуст. Для вершины $v$ наименьшей клики $Q\subseteq X$ имеем $c_X(v)=|X|-1+(q-1)-2(q-1)=|X|-q\ge q$ (в
+$X$ есть ещё клика размера не меньше $q$) и $c_Y(v)=q-1<c_X(v)$~--- противоречие с локальной оптимальностью. Итак,
+кластеры~--- это клики, и $f(\ell)=0$.
+\end{proof}
+
+\begin{theorem}\label{thm:traps}
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item Пусть $k\ge3$, $s\ge2$, $n=2s+k-1$, и $G$~--- две клики $Q_1,Q_2$ по $s$ вершин и $k-1$ изолированная вершина
+$z_1,\dots,z_{k-1}$. Разметка $\ell$: $Q_1\cup Q_2\mapsto1$, $z_i\mapsto i+1$~--- локальный оптимум,
+$f(\ell)=s^2$, $\mathrm{OPT}=1$. Значит, $f(\ell)/\mathrm{OPT}=\bigl(\tfrac{n-k+1}2\bigr)^2$.
+\item Пусть $t\ge1$, $d=\lfloor t/2\rfloor+1$, $n=2h$, $d\le h$, и $G$~--- две клики $A$, $B$ по $h$ вершин и
+$d$-регулярный двудольный граф между ними (например, $a_i\sim b_{(i+j)\bmod h}$, $j=0,\dots,d-1$). Тогда при любом
+$k\ge2$ разметка <<все в одном кластере>>~--- строгий $t$-оптимум, $f(\ell)=h^2-hd$ и
+\[
+  \frac{f(\ell)}{\mathrm{OPT}}\ge\frac nd\cdot\frac12-1\ge\frac{n}{t+2}-1.
+\]
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+(a) Для $v\in Q_1$: $c_1(v)=(2s-1)+(s-1)-2(s-1)=s$, $c_{i+1}(v)=1+(s-1)=s$. Для $z_i$: $c_{i+1}(z_i)=0\le c_j(z_i)$,
+так как $c_j\ge0$. Итак, $\ell$~--- локальный оптимум. Разногласия $\ell$~--- $s^2$ не-рёбер между $Q_1$ и $Q_2$.
+Разметка $Q_1\mapsto1$, $Q_2\mapsto2$, $z_1,z_2\mapsto3$, $z_i\mapsto i+1$ ($i\ge3$) использует $k$ кластеров и даёт
+$f=1$. Значение $0$ недостижимо: $f=0$ лишь при кластерах, совпадающих с компонентами, а компонент $k+1>k$.
+
+(b) Пусть $\ell'$ отличается от $\ell$ на множестве $S$, $1\le|S|=s\le t$, и $S$ разбито по новым меткам на части
+$S_1,\dots,S_r$ размеров $s_i$. Пары, разведённые по разным кластерам,~--- это пары $(S,V\setminus S)$ и пары между
+разными частями; до изменения они были в одном кластере. Разведённое ребро добавляет разногласие, разведённое
+не-ребро его убирает, поэтому $f(\ell')-f(\ell)=2e_{\rm sep}-P_{\rm sep}$, где
+$P_{\rm sep}=s(n-s)+P_x$, $P_x=\sum_{i<j}s_is_j$, а $e_{\rm sep}=e(S,V\setminus S)+e_x$. Здесь
+$e(S,V\setminus S)=s(h-1+d)-2(e_{\rm in}+e_x)$, $e_{\rm in}$ и $e_x$~--- рёбра внутри частей и между частями.
+Подставляя $n=2h$,
+\[
+  f(\ell')-f(\ell)=s(2d-2+s)-4e_{\rm in}-2e_x-P_x .
+\]
+Так как $e_{\rm in}\le\sum_i\binom{s_i}2$, $e_x\le P_x$ и $\sum_is_i^2=s^2-2P_x$, получаем
+$f(\ell')-f(\ell)\ge s(2d-2+s)-2(s^2-2P_x)+2s-3P_x=s(2d-s)+P_x>0$ при $1\le s\le2d-1$, а $t\le2d-1$.
+Далее, $f(\ell)$~--- число не-рёбер: $\binom{2h}2-2\binom h2-hd=h^2-hd$; разметка $A\mapsto1$, $B\mapsto2$ даёт
+$f=hd$. Отсюда $f(\ell)/\mathrm{OPT}\ge h/d-1$, и $d\le(t+2)/2$.
+\end{proof}
+
+\begin{corollary}
+Никакая окрестность фиксированной глубины $t$ (в частности, пинок длины $t$) не даёт для локальных оптимумов
+постоянной оценки точности: отношение к оптимуму бывает не меньше $n/(t+2)-1$.
+\end{corollary}
+
+\section{Вероятностные леммы}
+
+\begin{lemma}[Хёфдинг]\label{lem:hoeffding}
+Если $X_1,\dots,X_N$ независимы и $X_i\in[a_i,a_i+\lambda_i]$, то
+$\mathbb P\bigl(|\sum_i(X_i-\mathbb EX_i)|\ge t\bigr)\le2\exp\bigl(-2t^2/\sum_i\lambda_i^2\bigr)$.
+\end{lemma}
+
+\begin{lemma}\label{lem:norm}
+Пусть $W$~--- симметричная матрица $n\times n$ с нулевой диагональю, элементы $W_{uv}$, $u<v$, независимы,
+$\mathbb EW_{uv}=0$ и каждый лежит в отрезке длины $1$. Тогда
+$\mathbb P\bigl(\|W\|>2\sqrt{(\ln9+1)\,n}\bigr)\le2e^{-n}$; заметим, что $2\sqrt{\ln9+1}<3{,}6$.
+\end{lemma}
+\begin{proof}
+Для единичного $x$ величина $x^\top Wx=\sum_{u<v}2x_ux_vW_{uv}$~--- сумма независимых слагаемых, лежащих в отрезках
+длины $2|x_ux_v|$, и $\sum_{u<v}4x_u^2x_v^2\le2$. По лемме~\ref{lem:hoeffding}
+$\mathbb P(|x^\top Wx|\ge\tau)\le2e^{-\tau^2}$. Существует $\tfrac14$-сеть $\mathcal N$ единичной сферы с
+$|\mathcal N|\le9^n$, и для симметричной $W$ верно $\|W\|\le2\max_{x\in\mathcal N}|x^\top Wx|$ [Ver18, следствие
+4.2.13, упражнение 4.4.3]. Объединение по сети при $\tau=\sqrt{(\ln9+1)n}$ даёт оценку $2\cdot9^ne^{-\tau^2}=2e^{-n}$.
+\end{proof}
+
+\begin{lemma}[неравенство Колмогорова~--- Рогозина, {[Pet75, гл.~III]}]\label{lem:anti}
+Существует абсолютная постоянная $C_0\ge1$, такая что для суммы $X$ независимых бернуллиевских величин с
+вероятностями $p_1,\dots,p_N$ выполнено $\max_y\mathbb P(X=y)\le C_0/\sqrt{\sum_ip_i(1-p_i)}$; в частности, для
+$X\sim\Bin(N,p)$ $\max_y\mathbb P(X=y)\le C_0/\sqrt{Np(1-p)}$.
+\end{lemma}
+
+\section{Случайный граф $G(n,p)$}
+
+\begin{theorem}\label{thm:gnp}
+Пусть $k\ge2$, $p\in(0,1)$ фиксированы, $G\sim G(n,p)$, и
+$\delta=\sqrt{p(1-p)}\,/\,(512\,C_0\,k^{9/2})$.
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item При $n\ge\max(2k,\,(16\delta^2)^{-1})$ с вероятностью не меньше $1-2^{-n/4}$ для каждого локального оптимума
+$\ell$ выполнено $\fbar-f(\ell)\ge\frac{\delta}{2k}\,n^{3/2}$.
+\item Если $p\le1/2$, то с вероятностью не меньше $1-2e^{-n}$ для всех разметок
+$\fbar-f(\ell)\le\frac{k-1}{2k}\bigl(1-2p+7{,}2\sqrt n\bigr)n$; в частности, $\fbar-\mathrm{OPT}=O(n^{3/2})$.
+\item Если $p\le1/2$, то на том же событии любой спуск из $\ell_0$ делает не больше
+$\frac{1-2p}2\,B(\ell_0)+7{,}2\,n^{3/2}+\tfrac n2$ переносов, где $B(\ell)=\sum_j(n_j-n/k)^2$.
+\end{enumerate}
+\end{theorem}
+
+Итак, с вероятностью $\to1$ каждый локальный оптимум получает не меньше постоянной доли
+$\delta/\bigl(7{,}2(k-1)+o(1)\bigr)$ выигрыша оптимума над средним $\fbar$, а спуск из разметки с $B(\ell_0)=O(n)$
+делает $O(n^{3/2})$ ходов вместо $\binom n2$. Константы грубые; с точной нормой
+$\|W\|=(2+o(1))\sqrt{p(1-p)n}$ [FK81] в~(b) вместо $7{,}2\sqrt n$ стоит $4\sqrt{p(1-p)n}(1+o(1))$.
+
+\begin{proof}
+(a) В локальном оптимуме $\bar c(v)-\min_jc_j(v)\ge\frac1k(\max_jc_j(v)-\min_jc_j(v))$, и по теореме~\ref{thm:known}
+для любых $a\ne b$
+\begin{equation}\label{eq:gain-ab}
+  \fbar-f(\ell)\ge\frac1{2k}\sum_v|c_a(v)-c_b(v)|.
+\end{equation}
+Зафиксируем разметку $\ell$. Пусть $a$~--- наименьший номер самого большого кластера ($n_a\ge n/k$), $b$~---
+наименьший номер, отличный от $a$, $T\subseteq C_a$~--- первые $\lfloor n_a/2\rfloor$ вершин $C_a$, $S=V\setminus T$.
+Всё это определяется разметкой $\ell$, но не графом; $|S|\ge n/2$, $|T|\ge\lfloor n/(2k)\rfloor\ge n/(4k)$.
+
+Для $v\in S$ положим $X_v=\sum_{u\in T}A_{vu}\sim\Bin(|T|,p)$. Так как $T\subseteq C_a$ и $C_b\cap T=\varnothing$,
+\[
+  c_a(v)-c_b(v)=R_v-2X_v,
+\]
+где $R_v$ зависит только от рёбер внутри $S$. Обозначим через $\mathcal F_S$ сигма-алгебру рёбер внутри $S$. При
+условии $\mathcal F_S$ величины $X_v$, $v\in S$, независимы (их рёбра $\{v,u\}$, $u\in T$, попарно различны) и не
+зависят от $\mathcal F_S$. По лемме~\ref{lem:anti} для $r>0$
+\[
+  \mathbb P\bigl(|c_a(v)-c_b(v)|<r\mid\mathcal F_S\bigr)\le\sup_x\mathbb P(|X_v-x|<r/2)\le(r+1)\frac{C_0}{\sqrt{|T|p(1-p)}}=:q.
+\]
+Пусть $\mathcal B_\ell=\{\sum_v|c_a(v)-c_b(v)|<\delta n^{3/2}\}$ и $r=4\delta\sqrt n$. На $\mathcal B_\ell$ меньше
+$\delta n^{3/2}/r=n/4$ вершин $v\in S$ имеют $|c_a(v)-c_b(v)|\ge r$, то есть хотя бы $|S|-n/4\ge n/4$ вершин $S$
+имеют $|c_a(v)-c_b(v)|<r$. Поэтому
+$\mathbb P(\mathcal B_\ell\mid\mathcal F_S)\le\binom{|S|}{\lceil n/4\rceil}q^{\lceil n/4\rceil}\le2^nq^{n/4}$.
+При $n\ge(16\delta^2)^{-1}$ имеем $r+1\le8\delta\sqrt n$, откуда
+$q\le16C_0\delta\sqrt k/\sqrt{p(1-p)}=1/(32k^4)$. Суммируя по $k^n$ разметкам,
+$\mathbb P(\exists\ell:\mathcal B_\ell)\le k^n2^nq^{n/4}=(16k^4q)^{n/4}\le2^{-n/4}$. Вне этого события для каждого
+локального оптимума $\sum_v|c_a(v)-c_b(v)|\ge\delta n^{3/2}$, и (a) следует из~\eqref{eq:gain-ab}.
+
+(b) Пусть $x_1,\dots,x_k\in\mathbb R^k$, $x_j=\sqrt{k/(k-1)}\,(e_j-\1/k)$. Тогда $|x_j|=1$,
+$\langle x_i,x_j\rangle=-1/(k-1)$ при $i\ne j$ и $[\ell(u)=\ell(v)]=\frac1k+\frac{k-1}k\langle x_{\ell(u)},x_{\ell(v)}\rangle$.
+Пусть $X$~--- матрица $n\times k$ со строками $x_{\ell(v)}$. Так как $f(\ell)=m+\sum_{u<v}J_{uv}[\ell(u)=\ell(v)]$ и
+$\sum_{u<v}J_{uv}=\binom n2-2m$,
+\begin{equation}\label{eq:potts}
+  f(\ell)=\fbar+\frac{k-1}{2k}\tr(X^\top JX).
+\end{equation}
+Запишем $J=(1-2p)(\1\1^\top-I)-2W$, где $W=A-p(\1\1^\top-I)$ удовлетворяет лемме~\ref{lem:norm}. Имеем
+$\tr(X^\top(\1\1^\top-I)X)=|X^\top\1|^2-n\ge-n$ и $|\tr(X^\top WX)|\le\|W\|\tr(X^\top X)=\|W\|n$. При $p\le1/2$ и
+$\|W\|\le3{,}6\sqrt n$ получаем $f(\ell)-\fbar\ge-\frac{k-1}{2k}\bigl((1-2p)n+7{,}2n^{3/2}\bigr)$.
+
+(c) Каждый перенос уменьшает целое $f$ хотя бы на $1$, поэтому переносов не больше
+$f(\ell_0)-\mathrm{OPT}=(f(\ell_0)-\fbar)+(\fbar-\mathrm{OPT})$. Из~\eqref{eq:potts} и
+$|X^\top\1|^2=\sum_{i,j}n_in_j\langle x_i,x_j\rangle=\frac k{k-1}B(\ell_0)$ следует
+$f(\ell_0)-\fbar\le\frac{1-2p}2B(\ell_0)+\frac{k-1}k\|W\|n$; второе слагаемое оценено в~(b).
+\end{proof}
+
+\begin{remark}
+При $p>1/2$ оценка (b) неверна: один кластер лучше равных кластеров на величину порядка $n^2$.
+\end{remark}
+
+\section{Посаженное разбиение: притяжение окрестности}
+
+Модель: $k\ge2$, $n$ кратно $k$, блоки $B_1,\dots,B_k$ по $n/k$ вершин, $\beta(v)$~--- номер блока. Рёбра независимы,
+$\mathbb P(A_{uv}=1)=\tfrac12+\eps S_{uv}$, где $S_{uv}=1$ при $\beta(u)=\beta(v)$ и $S_{uv}=-1$ иначе, $u\ne v$,
+$S_{vv}=0$, $0<\eps\le\tfrac12$. Расстояние разметки до посаженной:
+$\dist(\ell)=\min_\pi|\{v:\ell(v)\ne\pi(\beta(v))\}|$ по перестановкам $\pi$ множества $[k]$; $f$ не меняется при
+перестановке меток, и $\dist(\ell)=0$ означает, что $\ell$ совпадает с $\beta$ с точностью до перестановки.
+
+\begin{theorem}\label{thm:planted}
+Пусть $n\ge4k$ и $18k\sqrt{\ln n/n}\le\eps\le\tfrac12$. Тогда с вероятностью не меньше $1-2kn^{1-2k}-2e^{-n}$
+одновременно:
+\begin{enumerate}[label=\textup{(\roman*)}]
+\item $\beta$~--- строгий локальный оптимум;
+\item $f(\ell)>f(\beta)$ для всех $\ell$ с $1\le\dist(\ell)\le n/(2k)$;
+\item всякая разметка с $1\le\dist(\ell)\le n/(4k)$ не является локальным оптимумом;
+\item всякий спуск из $\ell_0$ с $\dist(\ell_0)<n/(12k^2)$ заканчивается в $\beta$ с точностью до перестановки меток и
+делает не больше $3\eps n\,\dist(\ell_0)$ переносов.
+\end{enumerate}
+\end{theorem}
+
+Теорема~\ref{thm:planted} следует из детерминированной леммы~\ref{prop:det} и двух оценок: положим
+$W=A-\mathbb EA$ (нулевая диагональ) и $Z_v(U)=\sum_{u\in U\setminus\{v\}}W_{vu}$.
+\begin{itemize}
+\item $z:=\sqrt{n\ln n}$: по лемме~\ref{lem:hoeffding} ($n/k$ слагаемых в отрезках длины $1$)
+$\mathbb P(|Z_v(B_j)|\ge z)\le2e^{-2kz^2/n}=2n^{-2k}$; по всем $nk$ парам $(v,j)$ получаем
+$\mathbb P(\max_{v,j}|Z_v(B_j)|>z)\le2kn^{1-2k}$.
+\item $w:=3{,}6\sqrt n$: $\mathbb P(\|W\|>w)\le2e^{-n}$ по лемме~\ref{lem:norm}.
+\end{itemize}
+При $n\ge3$ имеем $4z+4w=(4\sqrt{\ln n}+14{,}4)\sqrt n\le18\sqrt{n\ln n}\le\eps n/k$, то есть выполнено условие (H)
+леммы~\ref{prop:det}.
+
+\begin{lemma}\label{prop:det}
+\textup{(Детерминированная часть.)} Пусть для графа $G$ и разбиения на блоки $\beta$ матрица $W=A-\mathbb EA$ (где
+$\mathbb EA_{uv}=\frac12+\eps S_{uv}$~--- просто числа) удовлетворяет $\max_{v,j}|Z_v(B_j)|\le z$, $\|W\|\le w$ и
+\[
+  \textup{(H)}\qquad 4z+4w\le\eps n/k,\qquad n\ge4k.
+\]
+Тогда выполнены (i)--(iv) теоремы~\ref{thm:planted}.
+\end{lemma}
+
+\begin{proof}
+\emph{Запись.} Имеем $J=1-2A=-2\eps S-2W$ вне диагонали. Пусть $L,B\in\{0,1\}^{n\times k}$~--- матрицы
+принадлежности для $\ell$ и $\beta$. Для данной $\ell$ перенумеруем её метки так, чтобы минимум в $\dist(\ell)$
+достигался при $\pi=\mathrm{id}$; это не меняет ни $f$, ни спусков. Пусть $M=\{v:\ell(v)\ne\beta(v)\}$,
+$\mu=|M|=\dist(\ell)$, $E=L-B$; строки $E$ вне $M$ нулевые, для $v\in M$ строка равна $e_{\ell(v)}-e_{\beta(v)}$,
+$\|E\|_F^2=2\mu$. Заметим, что $(WB)_{vj}=Z_v(B_j)$, поэтому
+\begin{equation}\label{eq:noise}
+  |\tr(E^\top WB)|=\Bigl|\sum_{v\in M}\bigl(Z_v(B_{\ell(v)})-Z_v(B_{\beta(v)})\bigr)\Bigr|\le2\mu z,\qquad
+  |\tr(E^\top WE)|\le\|W\|\,\|E\|_F^2\le2\mu w .
+\end{equation}
+
+\emph{Шаг 1: разность $f(\ell)-f(\beta)$.} Пусть $\Delta_{uv}=[\ell(u)=\ell(v)]-[\beta(u)=\beta(v)]$ и $N$~--- число
+пар $u<v$ с $\Delta_{uv}\ne0$. Пара меняет статус с <<вместе>> на <<врозь>> только внутри блока ($S=1$,
+$\Delta=-1$), а с <<врозь>> на <<вместе>>~--- только между блоками ($S=-1$, $\Delta=1$), так что
+$S_{uv}\Delta_{uv}=-1$ на всех таких парах. Поскольку $f(\ell)-f(\beta)=\sum_{u<v}J_{uv}\Delta_{uv}$ и
+$\sum_{u<v}W_{uv}\Delta_{uv}=\frac12\langle W,LL^\top-BB^\top\rangle=\tr(E^\top WB)+\frac12\tr(E^\top WE)$,
+\begin{equation}\label{eq:diff}
+  f(\ell)-f(\beta)=2\eps N-2\tr(E^\top WB)-\tr(E^\top WE).
+\end{equation}
+Каждая пара с $\Delta\ne0$ содержит вершину из $M$, поэтому $N\le\mu(n-1)$. С другой стороны, для $v\in M$ и
+$u\notin M$ пара меняет статус, если $\beta(u)=\beta(v)$ или $\beta(u)=\ell(v)$; таких $u$ не меньше
+$|B_{\beta(v)}\setminus M|+|B_{\ell(v)}\setminus M|\ge2(n/k-\mu)$, и пары с ровно одним концом в $M$ не
+повторяются. Значит, $N\ge2\mu(n/k-\mu)$, и по~\eqref{eq:noise}, \eqref{eq:diff}
+\begin{equation}\label{eq:band}
+  \mu\bigl(4\eps(n/k-\mu)-4z-2w\bigr)\ \le\ f(\ell)-f(\beta)\ \le\ \mu\,(2\eps n+4z+2w).
+\end{equation}
+
+\emph{(ii).} При $1\le\mu\le n/(2k)$ левая часть~\eqref{eq:band} не меньше $\mu(2\eps n/k-4z-2w)\ge\mu\eps n/k>0$
+по~(H).
+
+\emph{(i).} Для $v$ и $j\ne\beta(v)$ в разметке $\beta$, используя $c_j(v)=\deg v+\sum_{u\ne v,\ \beta(u)=j}J_{vu}$,
+\begin{align*}
+  c_j(v)-c_{\beta(v)}(v)&=\sum_{u\in B_j}(2\eps-2W_{vu})-\sum_{u\in B_{\beta(v)}\setminus\{v\}}(-2\eps-2W_{vu})\\
+  &=2\eps\Bigl(\frac{2n}k-1\Bigr)-2Z_v(B_j)+2Z_v(B_{\beta(v)})\ge2\eps\Bigl(\frac{2n}k-1\Bigr)-4z>0 .
+\end{align*}
+
+\emph{(iii).} Пусть $1\le\mu\le n/(4k)$, и $D_v=c_{\ell(v)}(v)-c_{\beta(v)}(v)$ для $v\in M$: перенос $v$ в кластер
+$\beta(v)$ уменьшает $f$ на $D_v$. Так как $c_j(v)=\deg v+(JL)_{vj}$, имеем
+$\sum_{v\in M}D_v=\tr(E^\top JL)=-2\eps\tr(E^\top SL)-2\tr(E^\top WB)-2\tr(E^\top WE)$. Запишем
+$S=2BB^\top-\1\1^\top-I$. Пусть $K=B^\top L$, $K_{ij}=|B_i\cap C_j|$; тогда $B^\top E=K-\frac nkI$,
+$\tr(E^\top\1\1^\top L)=\sum_j(n_j-\frac nk)n_j=\sum_j(n_j-\frac nk)^2\ge0$ и $\tr(E^\top L)=\mu$. Пусть
+$r_i=|B_i\cap M|$, так что $K_{ii}=\frac nk-r_i$, $\sum_ir_i=\mu$ и сумма внедиагональных $K_{ij}$ равна $\mu$:
+\[
+  \tr(E^\top BB^\top L)=\langle K-\tfrac nkI,K\rangle=-\sum_i\bigl(\tfrac nk-r_i\bigr)r_i+\sum_{i\ne j}K_{ij}^2
+  \le-\mu\bigl(\tfrac nk-\mu\bigr)+\mu^2 .
+\]
+Значит, $\tr(E^\top SL)\le-2\mu(\frac nk-2\mu)-\mu$ и, по~\eqref{eq:noise},
+$\sum_{v\in M}D_v\ge\mu\bigl(4\eps(\frac nk-2\mu)-4z-4w\bigr)\ge\mu(2\eps n/k-4z-4w)\ge\mu\eps n/k>0$. Следовательно,
+$D_v>0$ для некоторого $v\in M$, и $\ell$~--- не локальный оптимум.
+
+\emph{(iv).} Пусть $\mu_0=\dist(\ell_0)<n/(12k^2)$ и $\mu_1=\lceil n/(4k)\rceil\le n/(2k)$. По~\eqref{eq:band} и~(H)
+$f(\ell_0)-f(\beta)\le\mu_0(2\eps n+\eps n/k)\le3\eps n\mu_0<\eps n^2/(4k^2)$, а для любой $\ell$ с
+$\dist(\ell)=\mu_1$
+\[
+  f(\ell)-f(\beta)\ge\mu_1\bigl(4\eps(\tfrac nk-\mu_1)-\eps\tfrac nk\bigr)\ge\mu_1\bigl(2\eps\tfrac nk-4\eps\bigr)
+  \ge\mu_1\eps\tfrac nk\ge\frac{\eps n^2}{4k^2}.
+\]
+Перенос одной вершины меняет расстояние до каждой $\pi\circ\beta$ не больше чем на $1$, значит, и $\dist$ меняется
+не больше чем на $1$. Вдоль спуска $f$ убывает, поэтому спуск не попадает на уровень $\dist=\mu_1$ и, начав ниже,
+остаётся на $\dist<\mu_1$, то есть $\dist\le n/(4k)$. Спуск конечен ($f$ целое) и кончается в локальном оптимуме;
+по~(iii) у него $\dist=0$. Число переносов не больше $f(\ell_0)-f(\beta)\le3\eps n\mu_0$.
+\end{proof}
+
+\begin{remark}
+Теорема~\ref{thm:planted} не зависит от порядка ходов: она верна и для наискорейшего спуска, и для спуска пачками.
+Режим $\eps\gtrsim\sqrt{\ln n/n}$~--- режим точного восстановления; при $\eps=c/\sqrt n$ (численные опыты) посаженное
+разбиение уже не оптимально, и утверждение нужно формулировать через долю верно расставленных вершин.
+\end{remark}
+
+\section{Слабый сигнал $\eps=c/\sqrt n$: притяжение с долей ошибок}
+
+При $\eps=c/\sqrt n$ шум у отдельной вершины ($\sim\sqrt n$) сравним с сигналом ($\sim c\sqrt n$), и доля неверно
+расставленных вершин у любого разумного ответа положительна. Поточечную оценку $\max_{v,j}|Z_v(B_j)|$ из
+теоремы~\ref{thm:planted} заменяют оценки, равномерные по подмножествам.
+
+\begin{lemma}\label{lem:uniform}
+Пусть $W$~--- как в разделе~6 (элементы над диагональю независимы, центрированы, лежат в отрезках длины $1$),
+$\eta\in(0,1]$ и $\lambda(x)=\sqrt{2\ln(2e^2/x)}$. С вероятностью не меньше $1-2ke^{-3\eta n}-4e^{-\eta n}$ для всех
+$M\subseteq V$ с $|M|=\mu\ge\eta n$:
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item $\sum_{v\in M}|Z_v(B_j)|\le\mu\sqrt{n/k}\;\lambda(\mu/n)$ для каждого $j$;
+\item $\|W_{MM}\|\le2\sqrt{\mu\ln(9e^2n/\mu)}$, где $W_{MM}$~--- подматрица на $M\times M$.
+\end{enumerate}
+\end{lemma}
+\begin{proof}
+(a) $\sum_{v\in M}|Z_v(B_j)|=\max_{\theta\in\{\pm1\}^M}X_\theta$, $X_\theta=\sum_{v\in M}\sum_{u\in B_j\setminus\{v\}}
+\theta_vW_{vu}$. Сгруппируем слагаемые по неупорядоченным парам $\{u,v\}$: коэффициент при $W_{uv}$ по модулю не
+больше $2$, а сумма квадратов коэффициентов не больше удвоенного числа упорядоченных слагаемых, то есть $2\mu n/k$.
+По лемме~\ref{lem:hoeffding} $\mathbb P(X_\theta\ge t)\le\exp(-kt^2/(\mu n))$. Пар $(M,\theta)$ не больше
+$\binom n\mu2^\mu\le(2en/\mu)^\mu$. При $t=\mu\sqrt{n/k}\,\lambda(\mu/n)$ имеем $kt^2/(\mu n)=2\mu\ln(2en/\mu)+2\mu$,
+и вероятность ошибки при данных $\mu$ и $j$ не больше $\exp(-\mu\ln(2en/\mu)-2\mu)\le e^{-3\mu}$. Сумма по $j$ и
+$\mu\ge\eta n$ не больше $2ke^{-3\eta n}$.
+
+(b) Для фиксированного $M$ доказательство леммы~\ref{lem:norm} на $\mathbb R^M$ даёт
+$\mathbb P(\|W_{MM}\|>2s)\le2\cdot9^\mu e^{-s^2}$. При $s^2=\mu\ln(9e^2n/\mu)$ и $\binom n\mu\le(en/\mu)^\mu$
+вероятность ошибки при данном $\mu$ не больше $2e^{-\mu}$, а сумма по $\mu\ge\eta n$~--- не больше $4e^{-\eta n}$.
+\end{proof}
+
+\begin{theorem}\label{thm:weak}
+Пусть $k\ge2$, $\eps=c/\sqrt n\le\frac12$,
+\[
+  \eta=2e^2\exp\Bigl(-\frac{c^2}{32k^3}\Bigr),
+\]
+$\delta_1\in(0,\frac1{4k}]$ удовлетворяет $\delta_1\ln(9e^2/\delta_1)\le c^2/(256k^2)$, $\delta_0=\delta_1/(4k)$, и
+пусть $\eta\le\delta_0$, $n>12k/\delta_1$. Тогда с вероятностью не меньше $1-2ke^{-3\eta n}-4e^{-\eta n}$ всякий спуск
+из разметки с $\dist(\ell_0)\le\delta_0n$ заканчивается в разметке с $\dist<\eta n$.
+\end{theorem}
+
+Условия выполнены при $c\ge C\,k^{3/2}\sqrt{\ln(k+1)}$ с абсолютной постоянной $C$: тогда можно взять
+$\delta_1=\frac1{4k}$. Константы грубые (при $k=2$ получается $c\gtrsim44$ против $c^*\approx0{,}86$ в опытах), но
+порядок доли ошибок $e^{-\Theta(c^2)}$ при фиксированном $k$ тот же, что у эталона <<один ход от истины>>.
+
+\begin{proof}
+Используем обозначения доказательства леммы~\ref{prop:det}: для разметки $\ell$ (метки перенумерованы,
+$\pi=\mathrm{id}$) $M$, $\mu$, $E$, тождество~\eqref{eq:diff} и
+$\sum_{v\in M}D_v\ge4\eps\mu(\frac nk-2\mu)-2|\tr(E^\top WB)|-2|\tr(E^\top WE)|$ (из шага (iii) там). Работаем на
+событии леммы~\ref{lem:uniform}.
+
+\emph{Шаг A: шум при $\eta n\le\mu\le\delta_1n$.} Так как
+\[
+  |\tr(E^\top WB)|\le\sum_{v\in M}\bigl(|Z_v(B_{\ell(v)})|+|Z_v(B_{\beta(v)})|\bigr)\le\sum_j\sum_{v\in M}|Z_v(B_j)|,
+\]
+$\lambda$ убывает и $\lambda(\eta)=c/(4k^{3/2})$ по выбору $\eta$, получаем
+$|\tr(E^\top WB)|\le k\mu\sqrt{n/k}\,\lambda(\eta)=\mu\sqrt n\,\frac c{4k}$. Функция $x\ln(9e^2/x)$ возрастает
+на $(0,1]$, поэтому $\|W_{MM}\|\le2\sqrt n\sqrt{\delta_1\ln(9e^2/\delta_1)}\le\sqrt n\,\frac c{8k}$ и
+$|\tr(E^\top WE)|\le\|W_{MM}\|\,\|E\|_F^2\le\mu\sqrt n\,\frac c{4k}$.
+
+\emph{Шаг B: при $\eta n\le\dist(\ell)\le\delta_1n$ разметка~--- не локальный оптимум.} Так как
+$\mu\le n/(4k)$, имеем $4\eps\mu(\frac nk-2\mu)\ge\mu\sqrt n\,\frac{2c}k$, и по шагу A
+$\sum_{v\in M}D_v\ge\mu\sqrt n\,(\frac{2c}k-\frac c{2k}-\frac c{2k})>0$; некоторый перенос улучшает $f$.
+
+\emph{Шаг C: спуск не выходит за $\dist=\mu_1:=\lfloor\delta_1n\rfloor$.} Для $\dist(\ell)=\mu_1$ (заметим
+$\mu_1\ge\eta n$) по~\eqref{eq:diff}, $N\ge2\mu_1(\frac nk-\mu_1)$ и шагу A
+$f(\ell)-f(\beta)\ge\mu_1\sqrt n\,(\frac{3c}k-\frac c{2k}-\frac c{4k})\ge\mu_1\sqrt n\,\frac{2c}k$. Пусть
+$\mu_0=\dist(\ell_0)$, $m'=\max(\mu_0,\lceil\eta n\rceil)$ и $M'\supseteq M_0$, $|M'|=m'$. Оценки шага A для $M'$ дают
+$|\tr(E_0^\top WB)|\le m'\sqrt n\,\frac c{4k}$ и $|\tr(E_0^\top WE_0)|\le2\mu_0\|W_{M'M'}\|\le m'\sqrt n\,\frac c{4k}$, а
+$N\le\mu_0n$; поэтому $f(\ell_0)-f(\beta)\le m'\sqrt n\,(2c+\frac{3c}{4k})\le3cm'\sqrt n$. Так как
+$m'\le\delta_0n+\eta n+1\le\frac{\delta_1n}{2k}+1$ и $n>12k/\delta_1$, выполнено $3cm'<\frac{2c}k\mu_1$. Значит,
+$f(\ell_0)$ меньше $f$ любой разметки с $\dist=\mu_1$. Расстояние меняется за ход не больше чем на $1$, $f$ вдоль
+спуска убывает, поэтому все разметки спуска имеют $\dist<\mu_1\le\delta_1n$. Конечная разметка~--- локальный
+оптимум, и по шагу B у неё $\dist<\eta n$.
+\end{proof}
+
+\section{От случайного старта при $k=2$}
+
+\paragraph{Калибровка.} Пусть $k=2$, $n$ чётно, $\tau_v=\pm1$~--- номер блока, разметка
+$\sigma\in\{\pm1\}^n$, $s_v=\tau_v\sigma_v$, $M=\sum_vs_v$ (перекос), $\xi_{uv}=\tau_u\tau_v(2A_{uv}-1)$. Тогда
+$\xi_{uv}\in\{\pm1\}$ независимы, $\mathbb P(\xi_{uv}=1)=\frac12+\eps$; положим $\zeta_{uv}=\xi_{uv}-2\eps$,
+$Z=(\zeta_{uv})$ с нулевой диагональю. По~\eqref{eq:potts} при $k=2$
+\[
+  f(\sigma)=\frac{n(n-1)}4+\frac12E(s),\qquad E(s)=-\frac12\sum_{u\ne v}\xi_{uv}s_us_v=-\eps(M^2-n)-\frac12s^\top Zs .
+\]
+Поле вершины $m_v(s)=\sum_{u\ne v}\xi_{uv}s_u=2\eps(M-s_v)+\eta_v$, $\eta=Zs$. Перенос $v$ меняет $f$ на
+$s_vm_v$; вершина \emph{неустойчива}, если $s_vm_v<0$. Неправильные вершины~--- те, у которых $s_v=-1$; при $M>0$
+$\dist(\sigma)=(n-M)/2$. Элементы $Z$ лежат в отрезках длины $2$, поэтому по лемме~\ref{lem:norm}
+$\|Z\|\le7{,}2\sqrt n$ с вероятностью не меньше $1-2e^{-n}$.
+
+\begin{lemma}[нет ловушек]\label{lem:band}
+Пусть $\|Z\|\le7{,}2\sqrt n$ и $M\ge2$. Тогда устойчивых неправильных вершин и неустойчивых правильных вершин
+каждого вида не больше $52n^2/(\eps^2M^2)$. В частности, если $M\ge M_*:=21\sqrt n/\eps$ и $\dist(\sigma)\ge n/8$,
+то $\sigma$~--- не локальный оптимум.
+\end{lemma}
+\begin{proof}
+Пусть $S$~--- множество неправильных устойчивых вершин: $m_v=2\eps(M+1)+\eta_v\le0$, то есть
+$\eta_v\le-2\eps M$. Тогда $2\eps M|S|\le-\sum_{v\in S}\eta_v=-\1_S^\top Zs\le\|Z\|\sqrt{|S|}\sqrt n$, откуда
+$|S|\le\|Z\|^2n/(4\eps^2M^2)$. Пусть теперь $S$~--- множество правильных неустойчивых вершин:
+$m_v=2\eps(M-1)+\eta_v<0$, то есть $\eta_v<-2\eps(M-1)\le-\eps M$ при $M\ge2$. Тогда
+$\eps M|S|\le-\1_S^\top Zs\le\|Z\|\sqrt{|S|n}$ и $|S|\le\|Z\|^2n/(\eps^2M^2)$. В обоих случаях
+$|S|\le\|Z\|^2n/(\eps^2M^2)\le52n^2/(\eps^2M^2)$. Если $M\ge M_*$, то $52n^2/(\eps^2M^2)<n/8\le\dist$, и среди
+неправильных вершин есть неустойчивая.
+\end{proof}
+
+\begin{lemma}[удержание энергией]\label{lem:confine}
+Пусть $\|Z\|\le7{,}2\sqrt n$, $M(s)^2\ge14{,}4\,n^{3/2}/\eps$ и $s'$ получена из $s$ спуском. Тогда
+$M(s')^2\ge M(s)^2/2$ и знаки $M(s')$ и $M(s)$ совпадают.
+\end{lemma}
+\begin{proof}
+$E(s')\le E(s)$ и $|s^\top Zs|\le\|Z\|n$ дают $\eps M(s')^2\ge\eps M(s)^2-\|Z\|n\ge\eps M(s)^2/2$. Это верно для
+всех разметок спуска, а $M$ меняется за ход на $2$, поэтому знак сохраняется.
+\end{proof}
+
+\begin{lemma}[синхронный раунд]\label{lem:sync}
+Пусть $n^{-\gamma}\le\eps\le\frac14$, $a>0$, $\gamma+2a<\frac12$, $s(0)$ равномерно распределена и не зависит от
+графа, и $s(1)$ получена \emph{одновременным} переносом каждой вершины, для которой перенос строго уменьшает $f$
+относительно $s(0)$: $s_v(1)=\operatorname{sign}m_v(s(0))$ при $m_v\ne0$ и $s_v(1)=s_v(0)$ иначе. Тогда с
+вероятностью $\to1$ знаки $M(s(1))$ и $M(s(0))$ совпадают и $|M(s(1))|\ge0{,}8\,n^{1-\gamma-a}$.
+\end{lemma}
+\begin{proof}
+По лемме~\ref{lem:anti} $\mathbb P(|M_0|<n^{1/2-a})=O(n^{-a})$. Зафиксируем $s(0)$ с $M_0\ge n^{1/2-a}$ (случай
+$M_0<0$ симметричен) и будем считать вероятности только по графу. Для каждой $v$ величина
+$m_v=\sum_{u\ne v}X_u$, $X_u=\xi_{uv}s_u(0)$, есть сумма независимых $\pm1$ с $\mathbb P(X_u=1)=\frac12+\eps s_u(0)$,
+средним $\mu_v=2\eps(M_0-s_v(0))$ и дисперсией $\sigma_v^2=(n-1)(1-4\eps^2)\ge\frac34(n-1)$ (здесь используется
+$\eps\le\frac14$). По теореме Берри~---
+Эссеена $|\mathbb P(m_v\le x)-\Phi((x-\mu_v)/\sigma_v)|\le C_1/\sqrt n$, а по лемме~\ref{lem:anti}
+$\mathbb P(m_v=0)\le C_2/\sqrt n$. Поэтому
+$\mathbb Es_v(1)\ge2\Phi(\mu_v/\sigma_v)-1-(2C_1+C_2)/\sqrt n$. При $x=\mu_v/\sigma_v$ имеем
+$x\ge2\eps(M_0-1)/\sqrt n\ge1{,}9\,n^{-\gamma-a}$ для больших $n$ и $2\Phi(x)-1\ge0{,}48\min(x,1)$; значит,
+$\mathbb EM_1\ge0{,}85\,n^{1-\gamma-a}$ при больших $n$, так как $\gamma+a<\frac12$.
+
+Ковариации. Для $u\ne v$ запишем $m_u=R_u+\xi_{uv}s_v(0)$ и $m_v=R_v+\xi_{uv}s_u(0)$, где $R_u$, $R_v$ и $\xi_{uv}$
+независимы. При фиксированном $\xi_{uv}$ величины $s_u(1)$ и $s_v(1)$ независимы, поэтому
+$\operatorname{Cov}(s_u(1),s_v(1))=\operatorname{Cov}(h_u(\xi_{uv}),h_v(\xi_{uv}))$, где
+$h_u(x)=\mathbb E[s_u(1)\mid\xi_{uv}=x]$. Значение $s_u(1)$ при $\xi_{uv}=1$ и при $\xi_{uv}=-1$ различается лишь при
+$R_u\in\{-1,0,1\}$, поэтому $|h_u(1)-h_u(-1)|\le2\mathbb P(R_u\in\{-1,0,1\})\le6C_0'/\sqrt n$ по
+лемме~\ref{lem:anti}. Для двузначной $\xi_{uv}$ ковариация равна
+$q(1-q)(h_u(1)-h_u(-1))(h_v(1)-h_v(-1))\le C_3/n$. Итак, $\operatorname{Var}M_1\le n+n^2C_3/n=O(n)$, и по
+неравенству Чебышёва $M_1\ge\mathbb EM_1-n^{1/2+a}\ge0{,}8\,n^{1-\gamma-a}$ с вероятностью $1-O(n^{-2a})$, поскольку
+$\frac12+a<1-\gamma-a$.
+\end{proof}
+
+\begin{theorem}\label{thm:randomstart}
+Пусть $k=2$, $n$ чётно, $n^{-\gamma}\le\eps\le\frac14$ с постоянной $\gamma$. Алгоритм: равномерно случайная разметка
+$\sigma(0)$, один синхронный раунд (лемма~\ref{lem:sync}), затем спуск.
+\begin{enumerate}[label=\textup{(\alph*)}]
+\item Если $\gamma<\frac16$, то для \emph{любого} правила спуска (наискорейший, пачками, в любом порядке) с
+вероятностью $\to1$ спуск заканчивается в $\beta$ с точностью до перестановки меток.
+\item Если $\gamma<\frac14$ и спуск~--- динамика при нулевой температуре в случайном порядке (на каждом шаге
+равновероятно выбранная вершина переносится, если это строго уменьшает $f$), то утверждение (a) тоже верно.
+\end{enumerate}
+\end{theorem}
+\begin{proof}
+Возьмём $a>0$ так, чтобы $3\gamma+2a<\frac12$ в случае (a) и $2\gamma+a<\frac12$ в случае (b). С вероятностью $\to1$
+одновременно выполнены: $\|Z\|\le7{,}2\sqrt n$, события теоремы~\ref{thm:planted} (её условие
+$\eps\ge36\sqrt{\ln n/n}$ выполнено при больших $n$) и заключение леммы~\ref{lem:sync}; считаем $M_1\ge0{,}8\,n^{1-\gamma-a}$.
+
+(a) $M_1^2\ge0{,}64\,n^{2-2\gamma-2a}\ge14{,}4\,n^{3/2+\gamma}\ge14{,}4\,n^{3/2}/\eps$ при больших $n$, так как
+$\frac12-3\gamma-2a>0$. По лемме~\ref{lem:confine} на всём спуске $M\ge M_1/\sqrt2\ge0{,}56\,n^{1-\gamma-a}\ge
+21n^{1/2+\gamma}\ge M_*$. Конечная разметка~--- локальный оптимум с $M\ge M_*$; по лемме~\ref{lem:band} у неё
+$\dist<n/8=n/(4k)$, и по теореме~\ref{thm:planted}(iii) $\dist=0$.
+
+(b) Пусть $q=208n/(\eps^2M_1^2)\le325\,n^{-1+4\gamma+2a}\to0$. Для любой разметки с $M\ge M_1/2$ по
+лемме~\ref{lem:band} вероятность того, что очередной шаг уменьшит $M$, не больше $q$, а при $\dist\ge n/8$
+вероятность увеличить $M$ не меньше $\frac18-q\ge\frac1{16}$. Пока $M\ge M_1/2$ и $\dist\ge n/8$, процесс $M_t$
+мажорирует снизу ленивое блуждание с шагом $\pm2$, вероятностями $\ge\frac1{16}$ вверх и $\le q$ вниз. Опуститься
+до $M_1/2$ процесс может, лишь пересёкши сверху вниз отрезок $[M_1/2,\min(M_1,\frac34n)]$ длины не меньше $M_1/4$,
+на котором действует эта мажоранта; вероятность такого пересечения, начатого с верхнего конца, не больше
+$(16q)^{M_1/8}$ (задача о разорении). Каждое пересечение начинается с отдельного хода, а ходов не больше
+$f(\sigma(1))-\mathrm{OPT}\le n^2$, так как каждый ход уменьшает целое $f$. Поэтому с вероятностью не меньше
+$1-n^2(16q)^{M_1/8}\to1$ всегда $M\ge M_1/2\ge M_*$. Динамика поглощается в локальном оптимуме с вероятностью $1$:
+$f$ строго убывает с каждым ходом, а из любой не локально оптимальной разметки ход случается с вероятностью не
+меньше $1/n$. По лемме~\ref{lem:band} и теореме~\ref{thm:planted}(iii) этот оптимум равен $\beta$.
+\end{proof}
+
+\begin{remark}
+Синхронный раунд~--- не спуск: он может увеличить $f$. Он нужен, чтобы перекос вырос с $\sqrt n$ до $n^{1-\gamma}$
+за один шаг; дальше достаточно отсутствия ловушек (лемма~\ref{lem:band}) и удержания энергией. В коде это один
+дополнительный проход по вершинам перед спуском. Для чистого спуска из случайной разметки, без раунда, нужна
+начальная фаза в духе [GNS17]; это не сделано.
+\end{remark}
+
+\section{Гарантии через опорные вершины}\label{sec:pivots}
+
+Обозначим $N[v]=N(v)\cup\{v\}$. Для попарно несмежных различных вершин $v_1,\dots,v_t$, $0\le t\le k-1$, положим
+$W_0=V$, $V'_j=N[v_j]\cap W_{j-1}$, $W_j=W_{j-1}\setminus V'_j$ при $j=1,\dots,t$ и $V'_{t+1}=W_t$. Разметку с
+кластерами $V'_1,\dots,V'_{t+1}$ обозначим $K(v_1,\dots,v_t)$. Алгоритм $\mathrm N_{\le k}$ Ильева и
+Моршинина [IM26] перебирает все такие наборы и возвращает лучшую разметку; трудоёмкость $O(n^{k+1})$. При $k=2$ это
+алгоритм [BBC04].
+
+Зафиксируем оптимальную разметку $M^*$ с кластерами $C^*_1,\dots,C^*_k$; $C^*(v)$~--- кластер вершины $v$. Граф
+различий $D^*$ состоит из пар, на которых $M^*$ ошибается; $d(v)$~--- степень $v$ в $D^*$, так что
+$\sum_vd(v)=2\,\mathrm{OPT}$. Для пары разметок число пар, по-разному разделённых ими (вместе в одной, порознь в
+другой), обозначим $\Delta(\cdot,\cdot)$; очевидно $f(K)\le f(M^*)+\Delta(K,M^*)$.
+
+\paragraph{Прямой проход.} Положим $R_1=V$. Пока $i\le k-1$ и $R_i\ne\emptyset$, выберем любую $v_i\in R_i$ и положим
+$B_i=R_i\cap\bigl(C^*(v_i)\cup N(v_i)\bigr)$, $R_{i+1}=R_i\setminus B_i$. Пусть $t$~--- число сделанных шагов.
+
+\begin{lemma}[восстановлена по схеме доказательства из {[IM26]}]\label{lem:pr}
+Вершины $v_1,\dots,v_t$ попарно несмежны и различны, и
+\[
+  f\bigl(K(v_1,\dots,v_t)\bigr)\le\mathrm{OPT}+\sum_{i=1}^t d(v_i)\bigl(|R_i|-1\bigr).
+\]
+\end{lemma}
+\begin{proof}
+Множества $R_i$ убывают. Так как $N[v_j]\cap R_j\subseteq B_j$, при $i>j$ вершина $v_i\in R_i\subseteq R_{j+1}$ не
+совпадает с $v_j$, не смежна с ней и не лежит в $C^*(v_j)$. Значит, опорные лежат в попарно разных кластерах $M^*$.
+
+Положим $T_i=(C^*(v_i)\cap R_i)\setminus N[v_i]$, $P_i=(N(v_i)\cap R_i)\setminus C^*(v_i)$ и $X=\bigcup_i(T_i\cup P_i)$.
+Каждая вершина из $T_i\cup P_i$~--- сосед $v_i$ в $D^*$, поэтому $|T_i\cup P_i|\le d(v_i)$. Индукцией по $j$:
+$R_{j}\cap V'_l=\emptyset$ при $l<j$ (вершины $R_j$ не лежат в $N[v_l]$), то есть $R_j\subseteq W_{j-1}$. Отсюда
+положение вершин в $K$ и $M^*$:
+\begin{itemize}
+\item $x\in B_i\setminus X$: $x\in N[v_i]\cap W_{i-1}$, значит $x\in V'_i$, и $x\in C^*(v_i)$;
+\item $x\in R_{t+1}$: $x\in W_t=V'_{t+1}$. Если $t=k-1$, опорные задели $k-1$ разных кластеров $M^*$, а
+$R_{t+1}$ не пересекается ни с одним из них ($C^*(v_i)\cap R_i\subseteq B_i$), так что $R_{t+1}$ лежит в одном
+кластере $M^*$; если $t<k-1$, то $R_{t+1}=\emptyset$.
+\end{itemize}
+Пусть пара $\{x,y\}$ разделена в $K$ и $M^*$ по-разному. Если $x,y\notin X$, то по списку выше обе разметки
+разводят $x\in B_i\setminus X$ и $y\in B_j\setminus X$ при $i\ne j$ (кластеры $C^*(v_i)\ne C^*(v_j)$), разводят
+$B_i\setminus X$ и $R_{t+1}$ (так как $R_{t+1}\cap C^*(v_i)=\emptyset$) и соединяют вершины внутри $B_i\setminus X$
+и внутри $R_{t+1}$~--- противоречие. Значит, одна из вершин, скажем $x$, лежит в $X$; выберем её так, чтобы шаг
+$i$, на котором $x$ попала в $T_i\cup P_i$, был наименьшим. Покажем, что $y\in R_i$. Если $y\in X$, это верно по
+выбору $x$. Если $y\in B_j\setminus X$ при $j<i$, то $y\in V'_j\cap C^*(v_j)$, а $x\in R_i\subseteq W_j$ и
+$x\notin C^*(v_j)$; обе разметки разводят пару~--- противоречие. В остальных случаях $y\in R_j$ при $j\ge i$ или
+$y\in R_{t+1}$, и $y\in R_i$. Итак, каждая такая пара содержит вершину $x\in T_i\cup P_i$ и вершину $y\in
+R_i\setminus\{x\}$, откуда $\Delta(K,M^*)\le\sum_i|T_i\cup P_i|(|R_i|-1)\le\sum_id(v_i)(|R_i|-1)$.
+\end{proof}
+
+\begin{corollary}[{[IM26]}]\label{cor:im}
+$\mathrm N_{\le k}$ является $(2k-1)$-приближённым алгоритмом.
+\end{corollary}
+\begin{proof}
+Выберем на каждом шаге $v_i$ с наименьшим $d$ в $R_i$. Тогда
+\[
+  d(v_i)|R_i|\le\sum_{w\in R_i}d(w)\le2\,\mathrm{OPT},\qquad f(K)\le(1+2t)\,\mathrm{OPT}\le(2k-1)\,\mathrm{OPT}
+\]
+по лемме~\ref{lem:pr}, а набор $v_1,\dots,v_t$ входит в перебор.
+\end{proof}
+
+Лемма~\ref{lem:pr} использует выбор наименьшей степени только через неравенство $d(v_i)|R_i|\le\sum_{R_i}d$, которое
+в среднем верно и для равновероятного выбора. Это даёт быстрый вероятностный вариант.
+
+\paragraph{Алгоритм $\mathrm{RP}_k$ (случайные опорные).} $R'_1=V$; при $i=1,\dots,k-1$, пока $R'_i\ne\emptyset$:
+$v_i$~--- равновероятная вершина $R'_i$, $V'_i=N[v_i]\cap R'_i$, $R'_{i+1}=R'_i\setminus V'_i$. Остаток~--- последний
+кластер. Результат равен $K(v_1,\dots,v_t)$; время построения $O(n+m)$.
+
+\begin{theorem}\label{thm:rp}
+Для любого графа $\mathbb E f(\mathrm{RP}_k)\le\frac{k^2+k+6}2\,\mathrm{OPT}$; при $k=2$
+$\mathbb E f(\mathrm{RP}_2)\le3\,\mathrm{OPT}$.
+\end{theorem}
+\begin{proof}
+При $k=2$ опорная одна, $R'_1=R_1=V$, и по лемме~\ref{lem:pr}
+$\mathbb Ef\le\mathrm{OPT}+\frac{n-1}n\sum_wd(w)<3\,\mathrm{OPT}$.
+
+Пусть $k\ge3$. Обозначим через $\mathcal F_{i}$ выбор первых $i$ опорных. Разобьём $f(\mathrm{RP}_k)$ на ошибки на
+парах, у которых хотя бы одна вершина лежит в $V'_1\cup\dots\cup V'_t$ (цена шагов), и не-рёбра внутри остатка
+$R'_{t+1}$.
+
+\emph{Цена шагов.} Продолжим процесс без ограничения на число опорных, пока множество не опустеет: это алгоритм
+KwikCluster, и его математическое ожидание числа ошибок не больше $3\,\mathrm{OPT}_{\rm CC}$, где
+$\mathrm{OPT}_{\rm CC}\le\mathrm{OPT}$~--- оптимум без ограничения на число кластеров [ACN08]. Первые $t$ шагов
+ограниченного процесса совпадают с первыми шагами KwikCluster, а ошибки каждого шага неотрицательны, поэтому
+математическое ожидание цены шагов не больше $3\,\mathrm{OPT}$.
+
+\emph{Остаток.} Не-рёбра внутри $R'_{t+1}$ с концами в одном кластере $M^*$~--- рёбра $D^*$, их не больше
+$\mathrm{OPT}$. Остальные пары остатка («перекрёстные») имеют концы в разных кластерах $M^*$; их число обозначим
+$Q$. Положим $\mathrm{Rem}_i=(C^*(v_i)\cap R'_i)\setminus N[v_i]$; это не-соседи $v_i$ из её кластера, поэтому
+$|\mathrm{Rem}_i|\le d(v_i)$, и $R'_{l}\cap C^*(v_i)\subseteq\mathrm{Rem}_i$ при $l>i$. Назовём шаг $i$
+\emph{потерянным}, если $v_i\in C^*(v_j)$ при некотором $j<i$, то есть $v_i\in\bigcup_{j<i}\mathrm{Rem}_j$.
+
+Если потерь нет и $t=k-1$, опорные задели $k-1$ разных кластеров $M^*$; остаток лежит в объединении одного
+незадетого кластера и множеств $\mathrm{Rem}_j$, и у каждой перекрёстной пары один конец в
+$\bigcup_j\mathrm{Rem}_j$. Значит, $Q\le\sum_j|\mathrm{Rem}_j|\,|R'_k|\le\sum_jd(v_j)|R'_j|$. Если $t<k-1$, то
+остаток пуст. Так как $v_j$ равновероятна в $R'_j$,
+$\mathbb E[d(v_j)|R'_j|\mid\mathcal F_{j-1}]=\sum_{w\in R'_j}d(w)\le2\,\mathrm{OPT}$, и
+$\mathbb E[Q;\text{потерь нет}]\le2(k-1)\,\mathrm{OPT}$.
+
+Пусть первая потеря случилась на шаге $i\in\{2,\dots,k-1\}$. Тогда $Q\le|R'_i|^2/2$, и эта граница
+$\mathcal F_{i-1}$-измерима, а условная вероятность потери на шаге $i$ не больше
+$\sum_{j<i}|\mathrm{Rem}_j|/|R'_i|\le\sum_{j<i}d(v_j)/|R'_i|$. Отсюда, с $|R'_i|\le|R'_j|$,
+\[
+  \mathbb E[Q;\ \text{первая потеря на шаге }i]\le\tfrac12\,\mathbb E\sum_{j<i}d(v_j)|R'_j|\le(i-1)\,\mathrm{OPT}.
+\]
+Суммируя по $i$: $\mathbb EQ\le\bigl(2(k-1)+\frac{(k-1)(k-2)}2\bigr)\mathrm{OPT}$, и
+$\mathbb Ef\le\bigl(3+1+2(k-1)+\frac{(k-1)(k-2)}2\bigr)\mathrm{OPT}=\frac{k^2+k+6}2\,\mathrm{OPT}$.
+\end{proof}
+
+\begin{corollary}[посев PBILS]\label{cor:seed}
+Пусть в начальную популяцию PBILS вместо $r$ случайных разметок поставлены $r$ независимых результатов
+$\mathrm{RP}_k$. Тогда при любых параметрах и любом бюджете итераций рекорд PBILS с вероятностью не меньше
+$1-2^{-r}$ не превосходит $(k^2+k+6)\,\mathrm{OPT}$ (при $k=2$~--- $6\,\mathrm{OPT}$).
+\end{corollary}
+\begin{proof}
+Рекорд в коде снимается с начальной популяции до первой итерации и затем только уменьшается. По неравенству Маркова
+каждая разметка $\mathrm{RP}_k$ с вероятностью не меньше $\frac12$ не хуже удвоенной оценки теоремы~\ref{thm:rp}, а
+разметки независимы.
+\end{proof}
+
+\begin{remark}
+Посев стоит $O(r(n+m))$, ничтожно по сравнению с одной итерацией спуска. Константа $\frac{k^2+k+6}2$ грубая: на сотнях
+случайных графов с 9--11 вершинами при $k=3,4$ среднее $\mathrm{RP}_k$ не хуже $2{,}6\,\mathrm{OPT}$ (\texttt{check\_pivots.py};
+там же перебором по всем наборам опорных проверены лемма~\ref{lem:pr} и промежуточные неравенства доказательства
+теоремы~\ref{thm:rp}). Простой константы для вероятностного алгоритма с не более чем $k$ кластерами при $k\ge3$ мы в
+литературе не нашли; Giotis и Guruswami [GG06] отмечают, что алгоритмы для задачи без ограничения на число
+кластеров не переделываются просто. Перед заявкой новизны нужна проверка.
+\end{remark}
+
+\section{Что не доказано}\label{sec:open}
+
+\begin{conjecture}
+Для каждого $k\ge2$ существует $c^*(k)>0$, такое что при $p_{\rm in},p_{\rm out}=\frac12\pm c/\sqrt n$ наискорейший
+спуск из равномерно случайной разметки с вероятностью $\to1$ даёт совпадение с посаженным разбиением, отделённое
+от $1/k$, если $c>c^*(k)$, и совпадение $1/k+o(1)$, если $c<c^*(k)$.
+\end{conjecture}
+
+Доказано (теорема~\ref{thm:randomstart}): при $k=2$ и $\eps\ge n^{-\gamma}$, $\gamma<\frac16$, один синхронный
+раунд и затем любой спуск находят посаженное разбиение. Не доказано: (1) режим $\eps=c/\sqrt n$, где по
+теоремам~\ref{thm:planted} и~\ref{thm:weak} гипотеза при $c\ge C_k$ сводится к начальной фазе~--- спуск из случайной
+разметки должен дойти до $\dist\le\delta_0n$; (2) $k\ge3$, где лемма~\ref{lem:band} не переносится напрямую:
+бывают конфигурации с большим сигналом, в которых два блока поровну смешаны в двух кластерах, и подзадача на них
+стекольная; (3) чистый спуск без синхронного раунда.
+
+При $k=2$ задача калибровочно эквивалентна модели Шеррингтона~--- Киркпатрика с ферромагнитным смещением. Положим
+$\tau_v=\pm1$ по блокам, $s_v=\tau_v\sigma_v$ и $\xi_{uv}=-\tau_u\tau_vJ_{uv}$. Тогда $\xi_{uv}\in\{\pm1\}$ независимы
+и $\mathbb P(\xi_{uv}=1)=\frac12+\eps$, а
+$f=\frac{n(n-1)}4-\frac14\sum_{u\ne v}\xi_{uv}s_us_v$. Член с размерами кластеров сократился, потому что
+$p_{\rm in}+p_{\rm out}=1$. В нормировке Шеррингтона~--- Киркпатрика это $J=1$, $J_0=2c$; спуск переносится в
+закалку при нулевой температуре, а совпадение с посаженным разбиением~--- в намагниченность. Случайный старт имеет
+намагниченность $O(n^{-1/2})$, и на старте снос поля вершины ($\sim c$) в $\sqrt n$ раз меньше шума. Поэтому
+нарушение симметрии~--- коллективный эффект всей траектории, и известные строгие методы его пока не охватывают.
+\begin{itemize}
+\item Gheissari, Newman, Stein [GNS17]: для ферромагнетика на плотном $G(N,p)$ с постоянным $p$ (среднее связи
+$\Theta(1)$, что соответствует постоянному $\eps$) динамика при нулевой температуре в случайном порядке из старта с
+намагниченностью $\ge N^{1/2-\epsilon}$ приходит в основное состояние. Метод~--- раскрытие связей вдоль траектории в
+первые $N^{1/2+3\epsilon}$ шагов, пока обновляемые вершины почти не повторяются.
+\item Carson, Impagliazzo [CI01]: подъём на холм находит посаженную бисекцию при $p-q=\Omega(\ln^3n/n^{1/4})$.
+\end{itemize}
+Реалистичный следующий строгий шаг~--- перенести [GNS17] на нашу модель при постоянном $\eps$ (связи принимают
+два значения, как у них) сначала для $k=2$ и случайного порядка, затем для $k\ge3$ и наискорейшего спуска. Режим
+$\eps=c/\sqrt n$ с точным порогом остаётся гипотезой; численно (3072 спуска, $n\le2\cdot10^4$) порог при
+$n=2\cdot10^4$ равен $(0{,}86\text{--}0{,}89)\cdot k/2$ для $k=2,\dots,5$, см. \texttt{docs/theory.md}.
+
+\begin{thebibliography}{99}
+\bibitem[ACN08]{ACN08} Ailon N., Charikar M., Newman A. Aggregating inconsistent information: ranking and clustering
+  // J. ACM. 2008. Vol.~55, No.~5. Art.~23.
+\bibitem[BBC04]{BBC04} Bansal N., Blum A., Chawla S. Correlation clustering // Machine Learning. 2004. Vol.~56.
+  P.~89--113.
+\bibitem[CI01]{CI01} Carson T., Impagliazzo R. Hill-climbing finds random planted bisections // SODA 2001. P.~903--909.
+\bibitem[FK81]{FK81} Füredi Z., Komlós J. The eigenvalues of random symmetric matrices // Combinatorica. 1981.
+  Vol.~1. P.~233--241.
+\bibitem[GNS17]{GNS17} Gheissari R., Newman C.\,M., Stein D.\,L. Zero-temperature dynamics in the dilute Curie--Weiss
+  model // J. Stat. Phys. 2018. Vol.~172. P.~1009--1028. arXiv:1707.08875.
+\bibitem[GG06]{GG06} Giotis I., Guruswami V. Correlation clustering with a fixed number of clusters // Theory of
+  Computing. 2006. Vol.~2. P.~249--266.
+\bibitem[IM26]{IM26} Ильев В.\,П., Моршинин А.\,В. $(2k-1)$-приближённый алгоритм для одной задачи кластеризации
+  вершин графа. Доклад (слайды), 2026.
+\bibitem[IIN11]{IIN11} Ильев В.\,П., Ильева С.\,Д., Навроцкая А.\,А. Приближённые алгоритмы для задач аппроксимации
+  графов // Дискрет. анализ и исслед. операций. 2011. Т.~18, №~1. С.~41--60.
+\bibitem[Pet75]{Pet75} Petrov V.\,V. Sums of Independent Random Variables. Springer, 1975.
+\bibitem[Ver18]{Ver18} Vershynin R. High-Dimensional Probability. Cambridge University Press, 2018.
+\end{thebibliography}
+
+\end{document}
