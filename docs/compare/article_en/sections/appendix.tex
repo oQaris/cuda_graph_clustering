@@ -4,6 +4,10 @@
 % Appendix tables go on float-only pages in order of first mention; the fill fraction of such a page is not
 % restricted, so that two short tables fit on one page.
 \renewcommand{\floatpagefraction}{0.1}
+% appendix tables have their own numbering: Table A1, A2, ...
+\setcounter{table}{0}
+\renewcommand{\thetable}{A\arabic{table}}
+\renewcommand{\theHtable}{A\arabic{table}}
 % tables on such pages are aligned to the top rather than centered vertically
 \makeatletter\setlength{\@fptop}{0pt}\makeatother
 
@@ -107,7 +111,7 @@ graph & $p$ & $L$ & $f$ & $t$, s & $f$ & $t$, s & $(f-L)/m$ & spectral \\
 for $p=2$.}
 
 \begin{table}[htbp]
-\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\centering\scriptsize\setlength{\tabcolsep}{5pt}
 \caption{Costs and running times on real-world graphs with up to 1222 vertices. \algnote{} \realnote}\label{tab:realsmall}
 \realheadersmall
 \tabin{tables/real_small.tex}
@@ -116,7 +120,7 @@ for $p=2$.}
 \end{table}
 
 \begin{table}[htbp]
-\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\centering\scriptsize\setlength{\tabcolsep}{4.5pt}
 \caption{Costs and running times on real-world graphs with 2708 to $282\,480$ vertices. Notation as in
 Table~\ref{tab:realsmall}. The ratio $f/L$ is at most \RealRatioMax{} here and is not shown
 (Section~\ref{sec:real}). On ogbn\_arxiv and ruwiki\_clickstream, spectral bisection did not finish within 1~h.}\label{tab:realbig}

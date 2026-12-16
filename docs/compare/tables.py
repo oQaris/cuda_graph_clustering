@@ -1,6 +1,6 @@
-# Сводит результаты docs/data/compare/*.jsonl в одну таблицу (docs/data/compare/summary.csv) и строит таблицы LaTeX
-# для статьи (docs/compare/article/tables/*.tex, с --lang en — для английской статьи docs/compare/article_en). Ни одно
-# число статьи не набирается вручную.
+# Сводит результаты docs/data/compare/*.jsonl в одну таблицу (docs/data/compare/summary.csv, для английской статьи
+# summary_en.csv) и строит таблицы LaTeX для статьи (docs/compare/article/tables/*.tex, с --lang en — для английской
+# статьи docs/compare/article_en). Ни одно число статьи не набирается вручную.
 #   python docs/compare/tables.py [--lang en]
 import argparse
 import csv
@@ -201,13 +201,20 @@ def collect():
     for x in load('sign_shift'):
         # оценка через матрицу знаков со сдвигом диагонали (docs/compare/sign_shift.py): z из метода Бёрера–Монтейро,
         # время — метод Бёрера–Монтейро и наименьшее собственное значение J + Diag z, без чтения графа; при z = 0 она
-        # совпадает с оценкой spectral_bounds.jsonl
+        # совпадает с оценкой spectral_bounds.jsonl. На графах, где подбор z продолжали с сохранённого решения, время —
+        # сумма по всем запускам (warm_legs — запуски до последнего)
+        legs = x.get('warm_legs', [])
+        assert (x['instance'] in WARM_GRAPHS) == bool(legs) and len(legs) <= 2, \
+            f'текст п. sec:exp-bounds: два или три запуска подбора z на графах WARM_GRAPHS: {x["instance"]}'
+        spec_t = x['seconds'] + sum(leg['seconds'] for leg in legs)
         # текст п. sec:setup: значение подтверждено на всех графах
         assert x['instance'] in certified, f'λ₁(J + Diag z) не подтверждено: {x["instance"]}'
         for k, b in x['k'].items():
             r = row(x['instance'], int(k))
             assert b['sign'] == r['spec0'], (x['instance'], k)
-            r.update(spec=b['shift'], spec_t=x['seconds'], spec_method=x['method'])
+            # текст п. sec:setup: оценка при z = 0 не больше подтверждённой оценки с подбором z
+            assert b['sign'] <= b['shift'], (x['instance'], k)
+            r.update(spec=b['shift'], spec_t=spec_t, spec_method=x['method'])
     global REPEAT_ACTIVE
     REPEAT_ACTIVE = REPEAT[LANG]
     if REPEAT_ACTIVE:
@@ -340,6 +347,8 @@ def aggregate(rows):
 
 # ---------- язык ----------
 
+# графы, на которых подбор z продолжали с сохранённого решения (sign_shift.py --warm)
+WARM_GRAPHS = ('city_reviews', 'ogbn_arxiv', 'wiki_talk_ru', 'ruwiki_clickstream')
 # Язык статьи: каталог в docs/compare и перевод строки в файлах таблиц (None — как принято в ОС; английская статья —
 # копия проекта Overleaf, там LF)
 ARTICLES = {'ru': ('article', None), 'en': ('article_en', '\n')}
@@ -417,8 +426,9 @@ TEXT = {
         'over_k': '{names} for $p={k}$', 'over_k_join': ', and ',
         'over_none': '. On these pairs, CSW and A3 produced no solutions',
         'over_note': '. Of these, {algs} produced a solution on {names}{tail}',
-        'over_all': ', and it beats PBILS', 'over_no': ', and it is worse than that of PBILS',
-        'over_some': ', and it beats PBILS only on {}',
+        'over_all': ', and its cost is lower than that of PBILS',
+        'over_no': ', and its cost is higher than that of PBILS',
+        'over_some': ', and its cost is lower than that of PBILS only on {}',
         'big_none': '{alg}{limit} on none', 'big_few': '{alg}{limit} only on {names}',
         'big_many': '{alg}{limit} on {count} of them',
         'big_limit': (' finished within the limit', ''), 'big_join': ', and ',
@@ -429,7 +439,7 @@ TEXT = {
         'count_word': ('no', 'one', 'two', 'three'), 'all_word': ('', '', 'both ', 'all '),
         'exact_miss': ', and in {hit} of {runs} runs on the other {count}, {all}with $n={n}$; the cost of each'
                       ' remaining run exceeds the optimum by~{excess}',
-        'time_ns': ', and on {names} the difference in time is not significant',
+        'time_ns': '; on {names}, where the mean time of PBILS is lower, the difference in time is not significant',
         'graphs': {
             'karate': 'karate club members, interaction outside the club',
             'dolphins': 'bottlenose dolphins, frequent co-occurrence',
@@ -447,8 +457,8 @@ TEXT = {
             'tolokers': 'Toloka workers, shared task',
             'gtfs_moscow': 'Moscow surface transit stops, consecutive on a trip',
             'pubmed': 'PubMed papers on diabetes, citations',
-            'osm_spb': 'St.~Petersburg road intersections',
-            'osm_moscow': 'Moscow road intersections',
+            'osm_spb': 'St.~Petersburg road intersections, road segments',
+            'osm_moscow': 'Moscow road intersections, road segments',
             'questions': 'Yandex Q users, answer to a question',
             'artnet': 'Shedevrum users, friendship',
             'city_roads_m': 'city road segments (Yandex Maps), transitions',
@@ -456,7 +466,7 @@ TEXT = {
             'city_reviews': 'review authors (Yandex Maps), common businesses',
             'ogbn_arxiv': 'arXiv CS papers, citations',
             'wiki_talk_ru': 'Russian Wikipedia users, talk pages; 2-core',
-            'osm_moscow_service': 'Moscow road intersections, including service roads',
+            'osm_moscow_service': 'Moscow road intersections, road and service road segments',
             'ruwiki_clickstream': 'Russian Wikipedia articles, clicks; 3-core',
         },
     },
@@ -673,7 +683,8 @@ GRAPH_CITES = {
 
 
 def table_graphs(rows):
-    lines = ['\\begin{tabular}{l p{7.2cm} rr l}', '\\toprule', phrase('graphs_head') + ' \\\\', '\\midrule']
+    columns = {'ru': 'l p{7.2cm} rr l', 'en': '@{}l >{\\raggedright\\arraybackslash}p{8.2cm} rr l@{}'}[LANG]
+    lines = [f'\\begin{{tabular}}{{{columns}}}', '\\toprule', phrase('graphs_head') + ' \\\\', '\\midrule']
     for group, (names, _) in REAL_GROUPS.items():
         for name in names:
             r = rows.get((name, 2), {})
@@ -787,8 +798,9 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     # графы, где CSW не медленнее PBILS: текст называет их и на сколько процентов время CSW меньше («на …», вниз)
     close = [r for r in real if r['k'] == 2 and r['n'] >= 1000 and r.get('csw_cuda_status') == 'ok'
              and r['csw_cuda_t'] <= r['pbils_t']]
-    # заключение «на графах реальных систем он почти всегда быстрее CSW»: исключений не больше одного
-    assert len(close) <= 1, [r['instance'] for r in close]
+    # заключение: «на графах реальных систем он почти всегда быстрее CSW» — исключений не больше одного; в английской
+    # статье PBILS быстрее везде, где CSW уложился в лимит
+    assert len(close) <= (0 if REPEAT_ACTIVE else 1), [r['instance'] for r in close]
 
     def less(r):
         x = 100 * (1 - r['csw_cuda_t'] / r['pbils_t'])
@@ -993,7 +1005,7 @@ def write_numbers_bounds_fig(rows, out):
     lp = [r for r in gnp if r.get('lp_plus_status') is not None]
     assert all(r['lp_plus_status'] == 'ok' for r in lp)
     slowest = max(lp, key=lambda r: r['lp_plus_t'])
-    assert slowest['n'] == 100, 'текст: наибольшее время ЛП+ — при n = 100'
+    assert slowest['n'] == 100 and slowest['k'] == 4, 'текст: наибольшее время ЛП+ — при n = 100 и p = 4'
     out['TimeLpPlusMax'] = sec(slowest['lp_plus_t'], ceil=True)
     # подпись рис. bounds_gnp: упаковка цепей вычислена на всех G(n, p) (часть — bounds_free.jsonl); там, где OPT
     # известен, среднее значение PBILS при k = BOUNDS_FIG_K равно OPT
@@ -1156,6 +1168,9 @@ def write_numbers_stats(rows, out, gnp, real, roads):
         assert sel and sig(sel, key)[0] == len(sel), key
     spec = [r for r in real if r['k'] == 2 and r.get('spectral_f') is not None and r.get('pbils_f')]
     out['SpectralBetterSig'], out['SpectralWorseSig'] = sig(spec, 'spectral_f')
+    # текст: на всех реальных графах, где CSW, A3 и спектральное деление лучше PBILS, разность значима
+    for word in ('RealLsTwo', 'RealLsThree', 'Spectral'):
+        assert out[word + 'BetterSig'] == out[word + 'Better'], word
 
     def tci(r, alg):
         # отношение среднего времени алгоритма к среднему времени PBILS с интервалом
@@ -1171,6 +1186,7 @@ def write_numbers_stats(rows, out, gnp, real, roads):
     # A3 против PBILS на реальных графах от 2708 вершин: где разность времён незначима, текст называет графы
     a3t = [r for r in real if r['k'] == 3 and r.get('a3_cuda_times') and r.get('pbils_t') and r['n'] >= 2708]
     ns = [r for r in a3t if tci(r, 'a3_cuda')[1] <= 1 <= tci(r, 'a3_cuda')[2]]
+    assert all(r['a3_cuda_t'] > r['pbils_t'] for r in ns), 'текст: на этих графах среднее время PBILS меньше'
     out['RealAThreeTimeNsNote'] = (phrase('time_ns').format(names=listing(
         [r['instance'].replace('_', chr(92) + '_') for r in ns], 'list_and')) if ns else '')
     # наибольшее отклонение конца 95-процентного интервала от среднего в процентах среднего (интервалы бутстрепа
@@ -1478,7 +1494,8 @@ def main():
         r['best_comb'] = max(comb) if comb else None
     os.makedirs(RESULTS, exist_ok=True)
     keys = sorted({key for r in rows.values() for key in r})
-    with open(os.path.join(RESULTS, 'summary.csv'), 'w', newline='', encoding='utf-8') as fh:
+    summary = {'ru': 'summary.csv', 'en': 'summary_en.csv'}[LANG]
+    with open(os.path.join(RESULTS, summary), 'w', newline='', encoding='utf-8') as fh:
         w = csv.DictWriter(fh, fieldnames=keys)
         w.writeheader()
         for key in sorted(rows):

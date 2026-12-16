@@ -1,4 +1,4 @@
-\begin{tabular}{l p{7.2cm} rr l}
+\begin{tabular}{@{}l >{\raggedright\arraybackslash}p{8.2cm} rr l@{}}
 \toprule
 graph & vertices and edges & $n$ & $m$ & source \\
 \midrule
@@ -20,8 +20,8 @@ tolokers & Toloka workers, shared task & 11\,758 & 519\,000 & \cite{PKDBP23,LPU2
 gtfs\_moscow & Moscow surface transit stops, consecutive on a trip & 12\,735 & 17\,395 & \cite{GTFSmsk} \\
 pubmed & PubMed papers on diabetes, citations & 19\,717 & 44\,324 & \cite{Nam12,Shc18} \\
 \addlinespace
-osm\_spb & St.~Petersburg road intersections & 33\,227 & 42\,783 & \cite{OSM,Boe17} \\
-osm\_moscow & Moscow road intersections & 40\,988 & 50\,611 & \cite{OSM,Boe17} \\
+osm\_spb & St.~Petersburg road intersections, road segments & 33\,227 & 42\,783 & \cite{OSM,Boe17} \\
+osm\_moscow & Moscow road intersections, road segments & 40\,988 & 50\,611 & \cite{OSM,Boe17} \\
 questions & Yandex Q users, answer to a question & 48\,921 & 153\,540 & \cite{PKDBP23} \\
 artnet & Shedevrum users, friendship & 50\,405 & 280\,348 & \cite{BPP25} \\
 city\_roads\_m & city road segments (Yandex Maps), transitions & 57\,073 & 107\,104 & \cite{BPP25} \\
@@ -29,7 +29,7 @@ city\_roads\_l & same, another city & 142\,257 & 231\,550 & \cite{BPP25} \\
 city\_reviews & review authors (Yandex Maps), common businesses & 148\,801 & 1\,165\,415 & \cite{BPP25} \\
 ogbn\_arxiv & arXiv CS papers, citations & 169\,343 & 1\,157\,799 & \cite{Hu20,Pei} \\
 wiki\_talk\_ru & Russian Wikipedia users, talk pages; 2-core & 176\,242 & 576\,188 & \cite{SK16,Pei} \\
-osm\_moscow\_service & Moscow road intersections, including service roads & 206\,507 & 248\,644 & \cite{OSM,Boe17} \\
+osm\_moscow\_service & Moscow road intersections, road and service road segments & 206\,507 & 248\,644 & \cite{OSM,Boe17} \\
 ruwiki\_clickstream & Russian Wikipedia articles, clicks; 3-core & 282\,480 & 1\,780\,070 & \cite{WMF} \\
 \bottomrule
 \end{tabular}

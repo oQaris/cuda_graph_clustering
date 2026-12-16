@@ -47,7 +47,7 @@ def label(k):
 def setup():
     plt.rcParams.update({'font.family': 'serif', 'font.serif': ['DejaVu Serif'], 'mathtext.fontset': 'cm',
                          'font.size': 8, 'axes.linewidth': 0.6, 'xtick.major.width': 0.6,
-                         'ytick.major.width': 0.6})
+                         'ytick.major.width': 0.6, 'pdf.fonttype': 42})  # TrueType вместо Type 3
 
 
 def plot(rows, bands=None):

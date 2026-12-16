@@ -14,8 +14,8 @@ bound & depends on $p$ & computational cost \\
 \midrule
 vertex subset & yes & $O((n+m)\log n)$ \\
 $P_3$ packing & no & $O(m\Delta_G)$ \\
-LP+ & yes & an LP with $\binom n2$ variables; separating violated inequalities takes $O(n^{p+1})$ per iteration \\
-sign matrix & yes & tuning $z$ by the Burer--Monteiro method and the smallest eigenvalue of an $n\times n$ matrix \\
+LP+ & yes & a linear program with $\binom n2$ variables; separating violated inequalities takes $O(n^{p+1})$ per iteration \\
+sign matrix & yes & tuning a diagonal shift by the Burer--Monteiro method and computing the smallest eigenvalue of an $n\times n$ matrix \\
 \bottomrule
 \end{tabular}
 \end{table}
@@ -29,8 +29,8 @@ pairs by
 \[
   B_p(s)=\min\Bigl\{\,\sum_{i=1}^p\binom{s_i}{2}\;:\;s_1+\dots+s_p=s,\ s_i\in\mathbb Z,\ s_i\ge0\Bigr\}.
 \]
-If the tuple contains numbers $a\ge b+2$, replacing $a$ and $b$ with $a-1$ and $b+1$ decreases the sum by $a-b-1>0$.
-Hence the minimum is attained when any two of the $s_i$ differ by at most one, and
+If there are numbers $a$ and $b$ with $a\ge b+2$ among $s_1,\dots,s_p$, then replacing them with $a-1$ and $b+1$
+decreases the sum by $a-b-1>0$. Hence the minimum is attained when any two of the $s_i$ differ by at most one, and
 $B_p(s)=(p-r)\binom{\lfloor s/p\rfloor}2+r\binom{\lfloor s/p\rfloor+1}2$, where $r$ is the remainder of $s$ modulo
 $p$.
 
@@ -48,8 +48,9 @@ Taking $U=V$ gives the edge-count bound
   \OPT\ge B_p(n)-m.
 \end{equation}
 Let $\mathcal U$ be the family of sets obtained as follows: starting from $U=V$, repeatedly remove from $U$ a vertex
-of maximum degree in $G[U]$ until $U$ is empty. In the experiments, the vertex subset bound is the largest of the
-values $B_p(|U|)-e(U)$ over $U\in\mathcal U$. Since $V\in\mathcal U$, it is at least $B_p(n)-m$.
+of maximum degree in $G[U]$ (if there are several, the one with the smallest index in a fixed numbering of the
+vertices) until $U$ is empty. In the experiments, the vertex subset bound is the largest of the values $B_p(|U|)-e(U)$
+over $U\in\mathcal U$. Since $V\in\mathcal U$, it is at least $B_p(n)-m$.
 
 \subsection{Packing induced \texorpdfstring{$P_3$}{P3}s}
 
@@ -60,11 +61,12 @@ $P_3$s is a packing if no two of them share a vertex pair.
 If $H$ is a packing of induced $P_3$s in $G$, then $\OPT\ge|H|$.
 \end{proposition}
 
-The bound was proved in~\cite{BFG22} for the problem without a bound on the number of clusters and therefore holds for
-$\CE$ as well. $P_3$ packings were also used in~\cite{BBK11,KKNZ21,Vel22}. We build the packing greedily: centers and
-their neighbors are scanned in increasing order of degree, and a $P_3$ is added to $H$ if none of its three pairs
-belongs to a $P_3$ already in $H$. Other bounds based on induced $P_3$s and stars are also known~\cite{BFG22}. On our
-test graphs they never exceeded the largest of the four bounds of this section, so we do not consider them here.
+This bound is known. It is proved in~\cite{BFG22} for the problem without a bound on the number of clusters and
+therefore holds for $\CE$ as well. Packings of $P_3$s were used for lower bounds earlier in~\cite{BBK11} and also
+in~\cite{KKNZ21,Vel22}. We build the packing greedily: centers and their neighbors are scanned in increasing order of
+degree, and a $P_3$ is added to $H$ if none of its three pairs belongs to a $P_3$ already in $H$. Other bounds based
+on induced $P_3$s and stars are also known~\cite{BFG22}. On our test graphs they never exceeded the largest of the
+four bounds of this section, so we do not consider them here.
 
 \subsection{Linear relaxation}
 
@@ -82,7 +84,8 @@ cluster. ILP models for cluster editing problems are discussed in~\cite{Mor25}. 
 $0\le x_{ij}\le1$ yields a linear program (LP) whose optimum $\OPTlp$ is at most $\OPT$.
 
 On sparse graphs, $\OPTlp$ can be smaller than $B_p(n)-m$. For example, for the empty graph on 6 vertices and $p=2$,
-setting $x_{ij}=2/3$ is feasible for the LP with objective value~5, whereas $B_2(6)-m=6$. Consider the inequality
+setting all $x_{ij}=2/3$ gives a feasible LP solution with objective value~5, whereas $B_2(6)-m=6$. Consider the
+inequality
 \begin{equation}\label{eq:subset}
   \sum_{\{i,j\}\subseteq S,\;i\ne j}(1-x_{ij})\ge B_p(|S|),\qquad S\subseteq V.
 \end{equation}
@@ -113,11 +116,11 @@ least $B_p(|U|)$.
 
 We solve LP+ with HiGHS~\cite{HH18}. Inequalities~\eqref{eq:tri}, \eqref{eq:clique}, and~\eqref{eq:subset} are added
 when the current LP solution violates them, and the computation stops when the LP solution violates none of them. For
-an LP of the form $\min c^\top x$ subject to $Ax\le b$, $0\le x\le1$, and any vector $\mu\le0$, we have $c^\top x\ge
-\mu^\top b+\sum_j\min\{0,(c-A^\top\mu)_j\}$. We compute the bound by this formula, with $\mu$ the dual variables of the
-solved LPs, so it remains a valid lower bound regardless of their accuracy.
+an LP of the form $\min c^\top x$ subject to $Dx\le b$, $0\le x\le1$, and any vector $\mu\le0$, every feasible $x$
+satisfies $c^\top x\ge \mu^\top b+\sum_j\min\{0,(c-D^\top\mu)_j\}$. We compute the bound by this formula, with $\mu$
+the dual variables of the solved LPs, so it remains a valid lower bound regardless of their accuracy.
 
-\subsection{Spectral bound}\label{sec:spectral}
+\subsection{Sign matrix bound}\label{sec:spectral}
 
 Assume that $V=\{1,\dots,n\}$. Let $A$ be the adjacency matrix of $G$, $I$ the $n\times n$ identity matrix, and
 $\mathbf 1$ the all-ones vector of length $n$. We denote the eigenvalues of a symmetric $n\times n$ matrix $X$ by
@@ -204,25 +207,25 @@ The right-hand side does not depend on $M$, so the inequality also holds for an 
 Since $\OPT$ is an integer, the right-hand side can be rounded up.
 \end{proof}
 
-For every $z$, the matrix $X=J+\operatorname{Diag}(z)$ satisfies $n\lambda_1(X)\le\operatorname{tr}X=\sum_vz_v$, so the
-bound never exceeds $\lceil\rho_0\rceil$.
-Proposition~\ref{pr:sign} is a known construction. Bounds based on an extreme eigenvalue of a graph matrix with a
-diagonal shift have been applied to the max-cut problem~\cite{MP90,DP93} and to the max-$p$-cut
-problem~\cite{vDS16}. As for max-cut~\cite{DP93,PR95}, the maximum over $z$ of
+For every $z$, the matrix $X=J+\operatorname{Diag}(z)$ satisfies $n\lambda_1(X)\le\operatorname{tr}X=\sum_vz_v$, so
+the bound never exceeds $\lceil\rho_0\rceil$. The bound of Proposition~\ref{pr:sign} follows a known construction. For
+the max-cut problem, a bound based on the largest eigenvalue of the Laplacian matrix was proposed in~\cite{MP90};
+bounds with a diagonal shift of the matrix have been applied to the max-cut problem~\cite{DP93} and to the max-$p$-cut
+problem~\cite{vDS16}. As in the case of max-cut~\cite{DP93,PR95}, the maximum over $z$ of
 $n\lambda_1(J+\operatorname{Diag}(z))-\sum_vz_v$ equals the minimum of $\operatorname{tr}(JY)$ over positive
-semidefinite matrices $Y$ with unit diagonal, i.e., the optimum of a semidefinite relaxation of $\CE$. The
-relaxation of~\cite{FJ97} for max-$p$-cut additionally includes the constraints $Y_{uv}\ge-1/(p-1)$, which hold
-automatically for $p=2$.
+semidefinite matrices $Y$ with unit diagonal. Hence, by~\eqref{eq:rho-trace}, the largest value of the bound over~$z$,
+before rounding up, is the optimum of a semidefinite relaxation of $\CE$: minimize
+$\rho_0+\frac{p-1}{2p}\operatorname{tr}(JY)$ over these matrices~$Y$. The relaxation of~\cite{FJ97} for max-$p$-cut
+additionally includes the constraints $Y_{uv}\ge-1/(p-1)$, which hold automatically for $p=2$.
 
-The vector $z$ shifts the diagonal of $J$. In the experiments, it is obtained from an approximate solution of the
-problem of minimizing $\operatorname{tr}(JY)$ by the Burer--Monteiro method~\cite{BM03}: $Y=WW^\top$, where the rows
-$w_v$ of $W$ have unit length, and $z_v=-w_v^\top(JW)_v$, where $(JW)_v$ is row $v$ of $JW$. The bound is computed
-from the resulting $z$ and remains valid regardless of the accuracy of that solution. For partitioning a graph into
-$p$ parts, there is also the spectral cut bound of Donath and Hoffman~\cite{DH73,HMPR95}. The bound for $\CE$ derived
-from it exceeded the largest of the four bounds of this section by at most~1 on the graphs of
-Section~\ref{sec:setup}, so we do not consider it here. It was larger only on city\_roads\_l
-(Section~\ref{sec:real}) for $p=2$ and $p=3$; this graph is connected, and bound~\eqref{eq:conn} on it is at least the
-Donath--Hoffman bound.
+The vector $z$ shifts the diagonal of $J$. In the experiments, $z$ is obtained by the Burer--Monteiro
+method~\cite{BM03}. We approximately minimize $\operatorname{tr}(JY)$ over the matrices $Y=WW^\top$, where every row
+$w_v$ of $W$ has unit length, and set $z_v=-w_v(JW)_v^\top$, where $(JW)_v$ is row $v$ of $JW$. The bound is computed
+from this $z$ and remains valid regardless of the accuracy of the minimization. For partitioning a graph into $p$
+parts, there is also the spectral cut bound of Donath and Hoffman~\cite{DH73,HMPR95}. The bound for $\CE$ derived from
+it exceeded the largest of the four bounds of this section by at most~1 on the graphs of Section~\ref{sec:setup}, so
+we do not consider it here. It was larger only on city\_roads\_l (Section~\ref{sec:real}) for $p=2$ and $p=3$; this
+graph is connected, and bound~\eqref{eq:conn} on it is at least the Donath--Hoffman bound.
 
 The smallest eigenvalue can be computed by a dense eigendecomposition in $O(n^3)$ time or by the Lanczos
 method~\cite{Lan50}. With a sparse adjacency matrix, one Lanczos iteration takes $O(n+m)$ operations because

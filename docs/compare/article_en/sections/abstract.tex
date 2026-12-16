@@ -2,19 +2,19 @@ We study $p$-Cluster Editing in the version where a solution has at most $p$ clu
 the solutions of the population-based iterated local search algorithm PBILS are to optimal ones when the optimum is
 unknown, and to compare PBILS with approximation algorithms. We use four lower bounds on the optimum, including a
 linear relaxation strengthened by clique inequalities and a spectral bound based on the sign matrix with a tuned
-diagonal shift; on graphs with 200 or more vertices, the spectral bound is almost always the largest of those
-computed. The experiments cover random graphs and noisy cluster graphs, with \Graphs{} graphs for each parameter
-setting, as well as real-world graphs with up to $282\,480$ vertices. For each number of clusters $p$, PBILS is
-compared with the best of the approximation algorithms considered: CSW for $p=2$, A3 for $p=3$, and the
+diagonal shift (the sign matrix bound); on graphs with 200 or more vertices, the sign matrix bound is almost always
+the largest of those computed. The experiments cover random graphs and noisy cluster graphs, with \Graphs{} graphs for
+each parameter setting, as well as real-world graphs with up to $282\,480$ vertices. For each number of clusters $p$,
+PBILS is compared with the best of the approximation algorithms considered: CSW for $p=2$, A3 for $p=3$, and the
 $3^{p-1}$-approximation algorithm $\Nik$ for $p\ge4$; all three, like PBILS, run on a GPU. On random graphs with up to
 40 vertices where the optimum is known, PBILS found it in \ExactPbilsHitRuns{} of \ExactPbilsRuns{} runs, and on noisy
 cluster graphs with 40 vertices in every run. The lower bounds certify that PBILS solutions are optimal on noisy
 cluster graphs with 1000 and 5000 vertices and two clusters, on four small real-world graphs for $p=2$, and on one of
-them also for $p=3$. On the same kind of noisy cluster graphs with three and five clusters, the PBILS cost exceeds the
-optimum by at most \PlantedErrMax\,\%. On random graphs with 100 or more vertices, the costs of $\Nik$, where it
+them also for $p=3$. On noisy cluster graphs of the same sizes with three and five clusters, the PBILS cost exceeds
+the optimum by at most \PlantedErrMax\,\%. On random graphs with 100 or more vertices, the costs of $\Nik$, where it
 finished within the time limit, exceed the mean PBILS costs by \ExcessIinMin\nobreakdash--\ExcessIinMax\,\%, while the
 costs of CSW and A3 exceed them by at most \GnpLsTwoDiffMax\,\% and \GnpLsThreeDiffMax\,\%, respectively. On road and
-transit graphs, spectral bisection, as well as CSW and A3 where they finish, produce better solutions than PBILS.
+transit graphs, spectral bisection for $p=2$ and, where they finished, CSW and A3 produce better solutions than PBILS.
 PBILS is faster than CSW and A3 on random and noisy cluster graphs with 5000 or more vertices, whereas on real-world
 graphs with 2708 or more vertices A3 is faster than PBILS on \RealAThreeFaster{} of the \RealAThreeTimePairs{} graphs
 where A3 produced a solution. We also propose three modifications of the GPU implementation of PBILS; with them, its

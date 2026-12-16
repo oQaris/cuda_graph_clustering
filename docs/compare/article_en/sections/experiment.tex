@@ -7,19 +7,20 @@ independently of the other pairs. For each $q\in\{0.1,\,0.3,\,0.5\}$ and
 $n\in\{20,\allowbreak30,\allowbreak40,\allowbreak100,\allowbreak200,\allowbreak500,\allowbreak1000,\allowbreak2000,\allowbreak5000,\allowbreak10\,000\}$,
 we generated \Graphs{} graphs with different random seeds. On each graph, we solved the problem for $p=2,3,4,5$.
 
-A noisy cluster graph is obtained from a cluster graph with $c$ clusters of $\lfloor n/c\rfloor$ or
-$\lceil n/c\rceil$ vertices each. Each vertex pair is flipped with probability $\varepsilon$, independently of the other pairs:
-an edge is deleted, and a non-adjacent pair is joined by an edge~\cite{BSY99,MS10,JH05}. For each
-$n\in\{40,1000,5000\}$, $c\in\{2,3,5\}$, and $\varepsilon\in\{0.05,\,0.1,\,0.2,\,0.3,\,0.4\}$, we generated \Graphs{} graphs and
-solved the problem with $p=c$. The cost $f_{\mathrm{pl}}$ of the planted partition equals the number of flipped pairs
-and is an upper bound on the optimum: $\OPT\le f_{\mathrm{pl}}$.
+A noisy cluster graph is obtained from a cluster graph with $c$ clusters of $\lfloor n/c\rfloor$ or $\lceil n/c\rceil$
+vertices each. Each vertex pair is flipped with probability $\varepsilon$, independently of the other pairs: an edge
+is deleted, and a non-adjacent pair is joined by an edge~\cite{BSY99,MS10,JH05}. For each $n\in\{40,1000,5000\}$,
+$c\in\{2,3,5\}$, and $\varepsilon\in\{0.05,\,0.1,\,0.2,\,0.3,\,0.4\}$, we generated \Graphs{} graphs and solved the
+problem with $p=c$. The cost $f_{\mathrm{pl}}$ of the planted partition equals the number of flipped pairs and is an
+upper bound on the optimum: $\OPT\le f_{\mathrm{pl}}$.
 
 The real-world graphs are listed in Table~\ref{tab:graphs}. On graphs with up to $19\,717$ vertices, we solved the
 problem for $p=2,3,5$; on larger graphs, for $p=2,3$. The graphs gtfs\_spb and gtfs\_moscow were built from surface
-public transport schedules in GTFS format, and osm\_omsk, osm\_spb, osm\_moscow, and osm\_moscow\_service from
-OpenStreetMap data~\cite{OSM} using the road filters of the OSMnx library~\cite{Boe17}. Together with city\_roads\_m
-and city\_roads\_l, we refer to these six graphs as road and transit graphs. All graphs were converted to simple
-graphs: edge directions were ignored, multiple edges were merged, and loops were removed.
+public transport schedules in the General Transit Feed Specification (GTFS) format, and osm\_omsk, osm\_spb,
+osm\_moscow, and osm\_moscow\_service from OpenStreetMap data~\cite{OSM} using the road filters of the OSMnx
+library~\cite{Boe17}. We refer to these six graphs together with city\_roads\_m and city\_roads\_l as road and transit
+graphs. All graphs were converted to simple graphs: edge directions were ignored, multiple edges were merged, and
+loops were removed.
 
 \begin{table}[H]
 \centering\footnotesize
@@ -28,61 +29,71 @@ graphs: edge directions were ignored, multiple edges were merged, and loops were
 \end{table}
 
 The computations were run on a server with two Intel Xeon Silver 4210 CPUs (10 cores each, 2.2~GHz) and four NVIDIA
-Tesla V100 GPUs (32~GB). For each $p$, PBILS is compared with the best of the approximation algorithms of
+Tesla V100 GPUs (32~GB). Spectral bisection (Section~\ref{sec:real}) was computed on a separate desktop computer, and
+its running times are not compared. For each $p$, PBILS is compared with the best of the approximation algorithms of
 Section~\ref{sec:algorithms}: CSW for $p=2$, A3 for $p=3$, and $\Nik$ for $p\ge4$. The cost of CSW never exceeds that
 of $\mathrm N^1_2$, and the cost of A3 never exceeds those of A2 and $\mathrm N^1_3$, while A1 beats A3 on only
 \AOneBetterPairs{} of the \AOneAThreePairs{} pairs $(G,3)$ where both produced a solution\AOneBetterNote. PBILS, CSW,
-A3, and $\Nik$ were run on a single GPU, and A1, $\mathrm N^1_2$, and $\mathrm N^1_3$ on the CPU with 20 threads. GPU
-times include copying the graph to device memory but not CUDA context creation. Each run of an approximation algorithm
-was limited to 600~s. CSW and A3 were run on all real-world graphs, whereas $\Nik$ with $p\ge4$, once it exceeded the
-limit on a real-world graph, was not run on larger graphs for the same $p$. On random graphs, an algorithm that
-exceeded the limit for a given $p$ on at least one graph with given $n$ and $q$ is considered to have exceeded it for
-these $p$ and $q$ on all graphs with $n'\ge n$ vertices; the same rule applies to noisy cluster graphs for given $c$
-and $\varepsilon$. Costs and running times are compared on the pairs $(G,p)$ where the algorithm finished within the limit.
+A3, and $\Nik$ were run on a single GPU, and A1, $\mathrm N^1_2$, and $\mathrm N^1_3$ on one of the CPUs with 20
+threads (two per core). GPU times include copying the graph to device memory but not CUDA context creation. Each run
+of an approximation algorithm was limited to 600~s. CSW and A3 were run on all real-world graphs, whereas $\Nik$ with
+$p\ge4$, once it exceeded the limit on a real-world graph, was not run on larger graphs for the same $p$. On random
+graphs, an algorithm that exceeded the limit for a given $p$ on at least one graph with given $n$ and $q$ is
+considered to have exceeded it for these $p$ and $q$ on all graphs with $n'\ge n$ vertices; the same rule applies to
+noisy cluster graphs for given $c$ and $\varepsilon$. Costs and running times are compared on the pairs $(G,p)$ where
+the algorithm finished within the limit.
 
-Our 20-thread CPU implementations of CSW, A3, and $\Nik$ produce the same costs and lead to the same conclusions about
-the running times of CSW and A3 relative to PBILS. On graphs with 1000 or more vertices where both implementations
-finished, A3 on the CPU is \CpuGpuAThreeMin\nobreakdash--\CpuGpuAThreeMax{} \CpuGpuAThreeTimes{} slower, $\mathrm N^1_4$
-on random graphs is \CpuGpuIinMin\nobreakdash--\CpuGpuIinMax{} \CpuGpuIinTimes{} slower, and CSW on random and noisy
-cluster graphs is \CpuGpuCswMin\nobreakdash--\CpuGpuCswMax{} \CpuGpuCswTimes{} slower; on real-world graphs, the CPU
-and GPU times of CSW differ by a factor of at most \CswRealCpuGpuMax, and the CPU is faster on \CswRealCpuFaster{} of
-\CswRealCpuGpuPairs{} graphs.
+Our 20-thread CPU implementations of CSW, A3, and $\Nik$ produce the same costs as the GPU implementations and lead to
+the same conclusions about the running times of CSW and A3 relative to PBILS. On graphs with 1000 or more vertices
+where both implementations finished, the CPU implementation is slower than the GPU one by a factor of
+\CpuGpuAThreeMin\nobreakdash--\CpuGpuAThreeMax{} for A3, \CpuGpuIinMin\nobreakdash--\CpuGpuIinMax{} for $\mathrm
+N^1_4$ on random graphs, and \CpuGpuCswMin\nobreakdash--\CpuGpuCswMax{} for CSW on random and noisy cluster graphs; on
+real-world graphs, the CPU and GPU times of CSW differ by a factor of at most \CswRealCpuGpuMax, and the CPU is faster
+on \CswRealCpuFaster{} of \CswRealCpuGpuPairs{} graphs.
 
 LP+ was solved only on graphs with at most 120 vertices, in all cases to optimality. The $P_3$ packing bound was not
 computed on real-world graphs with $142\,257$ or more vertices: it never exceeds $m/2$, which is smaller than
 bound~\eqref{eq:edges} there. On graphs with up to 40 vertices, the optimum was sought by our branch-and-bound
-implementation with a time limit of 3600~s. Eigenvalues were computed by dense eigendecomposition for $n\le4000$ and
-by the iterative methods ARPACK~\cite{LSY98} and LOBPCG~\cite{Kny01} from SciPy~\cite{Vir20} for larger $n$. For each
-matrix $X=J+\operatorname{Diag}(z)$, we verified that $X-\sigma I$ is positive definite, where $\sigma$ is smaller
-than the computed smallest eigenvalue and yields the same bound in Proposition~\ref{pr:sign}. On graphs with up to
-\CertCholMaxN{} vertices, this was checked by a dense Cholesky factorization; on larger graphs, by Sylvester's law of
-inertia, via a symmetric factorization of the sparse matrix $X-\sigma I-\mathbf 1\mathbf 1^\top$ that accounts for the
-rank-one term $\mathbf 1\mathbf 1^\top$. Hence $\lambda_1(X)>\sigma$, and all sign matrix bounds reported in this
-paper are valid lower bounds on the optimum. The verification took up to \CertTimeMax~s (on \CertTimeMaxGraph) and is
-not included in the bound computation times reported below. Before rounding up, $10^{-6}$ was subtracted from the
-floating-point values of the bounds.
+implementation with a time limit of 3600~s.
+
+Each run of the Burer--Monteiro method that tunes $z$ stopped when the gradient of the objective became sufficiently
+small, when the objective ceased to decrease, or when the time limit (at most 2400~s) was reached. Eigenvalues were
+computed by dense eigendecomposition for $n\le4000$ and by the iterative methods ARPACK~\cite{LSY98} and
+LOBPCG~\cite{Kny01} from SciPy~\cite{Vir20} for larger $n$. For each matrix $X=J+\operatorname{Diag}(z)$ with the
+tuned $z$, we verified that $X-\sigma I$ is positive definite, where $\sigma$ is smaller than the computed smallest
+eigenvalue and yields the same bound in Proposition~\ref{pr:sign}. On graphs with up to \CertCholMaxN{} vertices, this
+was checked by a dense Cholesky factorization. On larger graphs, we computed a symmetric factorization of the sparse
+matrix $\widetilde X=X-\sigma I-\mathbf 1\mathbf 1^\top$, which by Sylvester's law of inertia gives the numbers of its
+negative and zero eigenvalues. On all these graphs, $\widetilde X$ is nonsingular, and in this case the matrix
+$X-\sigma I=\widetilde X+\mathbf 1\mathbf 1^\top$ is positive definite if and only if $\widetilde X$ has no negative
+eigenvalues, or has exactly one and $1+\mathbf 1^\top\widetilde X^{-1}\mathbf 1<0$. Hence $\lambda_1(X)>\sigma$, and
+all sign matrix bounds with tuned $z$ reported in this paper are valid lower bounds on the optimum; the reported
+bounds with $z=0$ never exceed them and are therefore valid as well. The verification took up to \CertTimeMax~s (on
+\CertTimeMaxGraph) and is not included in the bound computation times reported below. Before rounding up, $10^{-6}$
+was subtracted from the floating-point values of the bounds.
 
 PBILS was run with population size $N_{\mathrm{pop}}=128$, tournament size $T=2$, perturbation probability $\delta=0.4$,
 and replacement fraction $g=0.1$; it stopped after $E_s=6$ iterations without improving the incumbent, after
 $I_{\max}=100$ iterations, or after the iteration during which the running time reached 3600~s. On each pair
-$(G,p)$, PBILS was run $R=30$ times with the random seeds $2,\dots,31$: all 30 runs in one process or, on the pairs
+$(G,p)$, PBILS was run 30 times with the random seeds $2,\dots,31$: all 30 runs in one process or, on the pairs
 where the mean running time over three runs in a preliminary measurement exceeded 300~s, in three processes of 10 runs
 each. Each process started with an extra run, which included CUDA context creation and was discarded. The
 approximation algorithms are deterministic. The running times of CSW, A3, and $\Nik$ on the GPU and of CSW, A3, and
 $\mathrm N^1_4$ on the CPU were measured 10 times each, and all 10 runs gave the same cost.
 
-For a mean over runs, we give a 95\,\% percentile bootstrap confidence interval with $10^4$ resamples of the runs. For
-a ratio of mean running times, the runs of the two algorithms are resampled independently, and a difference in running
-time is called significant if the interval of the ratio does not contain~1. Whether the cost of a deterministic
-algorithm differs from the costs of PBILS on a pair $(G,p)$ is decided by the two-sided Wilcoxon signed-rank test of
-the 30 differences between the two costs, with the Holm correction over the pairs to which a statement in the text
-applies. The correction keeps the probability of at least one false rejection among these pairs at most $0.05$. A
-difference in cost is called significant if the test rejects equality at level $0.05$ after the correction. If an
-event occurred in all 30 runs, the 95\,\% Clopper--Pearson lower bound on its probability is $0.05^{1/30}>0.9$. The
-intervals of the mean PBILS costs lie within $\pm\PbilsCostHalfMax\,\%$ of the mean on every pair. On the pairs where
-the mean running time is at least 0.1~s, the intervals of the mean times lie within $\pm\PbilsTimeHalfMax\,\%$ of the
-mean for PBILS and within $\pm\ApxTimeHalfMax\,\%$ for the approximation algorithms. The graphs are fixed: the
-intervals and tests account for the randomness of PBILS and of the time measurements, not for the choice of graphs.
+For each mean over runs, we computed a 95\,\% bootstrap confidence interval (percentile method, $10^4$ resamples of
+the runs). For a ratio of mean running times, the runs of the two algorithms are resampled independently, and a
+difference in running time is called significant if the interval of the ratio does not contain~1. To decide whether
+the cost of a deterministic algorithm differs from the PBILS costs on a pair $(G,p)$, we apply the two-sided Wilcoxon
+signed-rank test to the 30 differences between the PBILS costs and the cost of this algorithm. For each statement in
+the text, the Holm correction is applied over all pairs covered by the statement; it keeps the probability of at least
+one false rejection among these pairs at most $0.05$. A difference in cost is called significant if the test rejects
+equality at level $0.05$ after the correction. If an event occurred in all 30 runs, the 95\,\% Clopper--Pearson lower
+bound on its probability is $0.05^{1/30}>0.9$. The intervals of the mean PBILS costs lie within
+$\pm\PbilsCostHalfMax\,\%$ of the mean on every pair. On the pairs where the mean running time is at least 0.1~s, the
+intervals of the mean times lie within $\pm\PbilsTimeHalfMax\,\%$ of the mean for PBILS and within
+$\pm\ApxTimeHalfMax\,\%$ for the approximation algorithms. The graphs are fixed: the intervals and tests account for
+the randomness of PBILS and of the time measurements, not for the choice of graphs.
 
 We denote by $f$ the cost $\rho(G,M)$ of the solution $M$ found by an algorithm; for PBILS, $f$ is the mean over runs.
 We denote by $L$ the largest of the lower bounds of Section~\ref{sec:bounds} computed for the pair $(G,p)$, with
@@ -101,8 +112,8 @@ algorithms, CSW found the optimum in \ExactCswOpt{} of \ExactCswPairs{} cases wi
 of \ExactAThreePairs{} cases with $p=3$, whereas $\Nik$ with $p\ge4$ never found it. The largest ratio of cost to
 optimum is \ExactCswMax{} for CSW, \ExactAThreeMax{} for A3, and \ExactIinMax{} for $\Nik$ with $p\ge4$.
 
-When the optimum is known, the largest of the four bounds ranges from \ExactLbRatioMin{} to \ExactLbRatioMax{} of the
-optimum.
+On the \ExactKnown{} pairs with a known optimum, the largest of the four bounds ranges from \ExactLbRatioMin{} to
+\ExactLbRatioMax{} of the optimum.
 
 \begin{table}[H]
 \centering\footnotesize\setlength{\tabcolsep}{2.6pt}
@@ -134,19 +145,19 @@ of $L$ on real-world graphs and the mean values of $L$ on $G(n,q)$ with 100 or m
 tables of the appendix; for $G(n,q)$ with up to 40 vertices, Table~\ref{tab:exact} gives OPT together with the LP+ and
 sign matrix bounds.
 
+On $G(n,q)$ with 200 or more vertices, the sign matrix bound is the largest computed bound on every pair $(G,p)$. For
+$n=100$, it is the largest on all pairs but one: on one of the \Graphs{} graphs \GnpHundredLpBestWhere, LP+ is larger.
+For every $q$, the sign matrix bound is at least 0.95 of the PBILS cost for $n\ge\SignNinetyFiveN$ when
+$p=\BoundsFigK$ and for $n\ge\SignNinetyFiveNAll$ for all~$p$. On $G(n,q)$ with up to 40 vertices, the largest bound
+is either LP+ or the sign matrix bound; the latter exceeds LP+ on \SignAboveLpPlusSmall{} of the \ExactPairs{} pairs,
+all with $n\ge30$ and $q\ge0.3$. On $G(n,q)$ with 1000 or more vertices, tuning $z$ raises the sign matrix bound by at
+most \GnpShiftGainMax\,\% of the PBILS cost.
+
 \begin{figure}[H]
 \centering
 \includegraphics{figures/bounds_gnp.pdf}
 \caption{Ratio of the lower bounds to the PBILS cost on $G(n,q)$, $p=\BoundsFigK$.}\label{fig:bounds}
 \end{figure}
-
-On $G(n,q)$ with 200 or more vertices, the sign matrix bound is the largest computed bound on every pair $(G,p)$. For
-$n=100$, it is the largest on all pairs but one: on one of the \Graphs{} graphs
-\GnpHundredLpBestWhere, LP+ is larger. For $p=\BoundsFigK$ and every $q$, the sign matrix bound is at least 0.95 of
-the PBILS cost from $n=\SignNinetyFiveN$ on, and for every $p$ from $n=\SignNinetyFiveNAll$ on. On $G(n,q)$ with up to
-40 vertices, the largest bound is either LP+ or the sign matrix bound; the latter exceeds LP+ on \SignAboveLpPlusSmall{}
-of the \ExactPairs{} pairs, all with $n\ge30$ and $q\ge0.3$. On $G(n,q)$ with 1000 or more vertices, tuning $z$ raises
-the sign matrix bound by at most \GnpShiftGainMax\,\% of the PBILS cost.
 
 On real-world graphs with up to 120 vertices, LP+ is the largest bound on all \RealLpPlusPairs{} pairs. On karate,
 dolphins, polbooks, and football with $p=2$ and on karate with $p=3$, its optimum rounded up equals the PBILS cost
@@ -161,10 +172,12 @@ packing bound and LP+. The times of the sign matrix and $P_3$ packing bounds do 
 vertex subset bound and LP+ are shown for $p=\BoundsFigK$. The sign matrix time includes tuning $z$. Each point is the
 mean time over \Graphs{} graphs. Times were recorded to $10^{-4}$~s, and smaller means are drawn at $10^{-4}$~s.
 
-On $G(n,q)$, the vertex subset bound takes at most \TimeSubsetMax~s to compute, the $P_3$ packing
-\TimePThreeMax~s, LP+ \TimeLpPlusMax~s (at $n=100$), the sign matrix bound with $z=0$ \TimeSignZeroMax~s, and with
-tuned $z$ \TimeSignMax~s. On real-world graphs, the sign matrix bound with tuned $z$ takes at most
-\TimeSignRealMax~s.
+On $G(n,q)$, over all~$p$, computing the vertex subset bound takes at most \TimeSubsetMax~s, the $P_3$ packing bound
+at most \TimePThreeMax~s, and LP+ at most \TimeLpPlusMax~s (at $n=100$ and $p=4$). The sign matrix bound takes at most
+\TimeSignZeroMax~s with $z=0$ and at most \TimeSignMax~s with tuned~$z$. On real-world graphs, the sign matrix bound
+with tuned $z$ takes at most \TimeSignRealMax~s. On city\_reviews, ogbn\_arxiv, wiki\_talk\_ru, and
+ruwiki\_clickstream, $z$ was tuned in two or three runs, each starting from the result of the previous one, and the
+time is the total over these runs.
 
 \begin{figure}[H]
 \centering
@@ -174,16 +187,17 @@ tuned $z$ \TimeSignMax~s. On real-world graphs, the sign matrix bound with tuned
 
 \subsection{Noisy cluster graphs}\label{sec:planted}
 
-On these graphs the optimum is bracketed from both sides, $L\le\OPT\le f_{\mathrm{pl}}$, so they serve to evaluate
-both PBILS (Q1) and the approximation algorithms (Q3). Costs and running times are given in Table~\ref{tab:planted}.
+On noisy cluster graphs, the optimum is bounded from both sides, $L\le\OPT\le f_{\mathrm{pl}}$, so these graphs serve
+to evaluate both PBILS (Q1) and the approximation algorithms (Q3). Costs and running times are given in
+Table~\ref{tab:planted}.
 
 In every run, PBILS found a solution of cost $f_{\mathrm{pl}}$ on all \PlantedBigPairs{} graphs with $n\ge1000$.
 Hence, on these graphs, the difference $f_{\mathrm{pl}}-L$ is an upper bound on how much worse the PBILS solution is
-than an optimal one. Figure~\ref{fig:planted} shows this difference as a percentage of $f_{\mathrm{pl}}$, averaged
-over the \Graphs{} graphs with the same parameters, for three bounds: the sign matrix bound with tuned $z$, the same
-bound with $z=0$, and the $P_3$ packing bound. The upper row refers to $n=1000$, and the lower row to $n=5000$. For
-$c=2$, the sign matrix bound with tuned $z$ equals $f_{\mathrm{pl}}$, and its zero difference is drawn on the lower
-edge of the panel.
+than an optimal one. Figure~\ref{fig:planted} shows the difference between $f_{\mathrm{pl}}$ and a lower bound as a
+percentage of $f_{\mathrm{pl}}$, averaged over the \Graphs{} graphs with the same parameters, for three bounds: the
+sign matrix bound with tuned $z$, the same bound with $z=0$, and the $P_3$ packing bound. The upper row refers to
+$n=1000$, and the lower row to $n=5000$. For $c=2$, the sign matrix bound with tuned $z$ equals $f_{\mathrm{pl}}$, and
+its zero difference is drawn on the lower edge of the panel.
 
 On all \PlantedOptProved{} graphs with $c=2$ and $n\ge1000$, the bound $L$ equals $f_{\mathrm{pl}}$, so PBILS found
 the optimum. Only the sign matrix bound with tuned $z$ certifies this: with $z=0$, it does not reach $f_{\mathrm{pl}}$
@@ -220,45 +234,46 @@ graphs with 5000 vertices, CSW took \PlantedCswTimeMin{} to \PlantedCswTimeMax~s
 
 \subsection{Random graphs}\label{sec:gnp}
 
-Costs and running times on $G(n,q)$ with $n\ge100$ (Q1, Q3) are given in
-Tables~\ref{tab:gnp01}--\ref{tab:gnp05}. Figure~\ref{fig:algos} shows by how many percent the cost of the
-approximation algorithm exceeds the mean PBILS cost: the columns correspond to the algorithms and the rows to the
-values of~$q$. Figure~\ref{fig:time} shows the ratio of the running time of the approximation algorithm to that of
-PBILS; above the horizontal line at~1, PBILS is faster. Each point of Fig.~\ref{fig:algos} is the mean excess over the
-\Graphs{} graphs with the same $n$ and $q$, and each point of Fig.~\ref{fig:time} is the ratio of the mean times over
-these graphs. Points are missing where the approximation algorithm exceeded the time limit. The shaded bands in
-Fig.~\ref{fig:time} are 95\,\% bootstrap intervals of the ratios, with the runs resampled within each graph; they lie
-within $\pm\TimeFigHalfMax\,\%$ of the ratio for $n\ge200$ and within $\pm\TimeFigHalfMaxHundred\,\%$ for $n=100$,
-where the running times are a few milliseconds.
-
-For PBILS, the ratio $f/L$ is \GapGnpMin\nobreakdash--\GapGnpMax{} for $n\ge200$ and
-\GapHundredMin\nobreakdash--\GapHundredMax{} for $n=100$. The mean of $f/L$ over the \Graphs{} graphs decreases with
-$n$ for fixed $q$ and $p$, and increases with $p$ for fixed $q$ and $n$. On \GnpKFiveWorse{} graphs $G(n,0.5)$, the
-mean PBILS cost for $p=5$ is larger than for $p=4$, even though the optimum does not increase with $p$; hence, on
-these graphs, PBILS with $p=5$ does not find the optimum in every run. For $n=10\,000$, the PBILS cost exceeds the
-optimum by a factor of at most \GapTenThousandMax. However, if every vertex is assigned to one of the $p$ clusters
-uniformly at random, the expected cost is the number $\rho_0$ of Proposition~\ref{pr:sign}, and $\rho_0$ exceeds $f$
-by a factor of at most \RandRatioMax{} for $n\ge1000$. The ratio $f/L$ therefore discriminates poorly between
-solutions here, and we also computed the ratio $(\rho_0-f)/(\rho_0-L)$. Since $L\le\OPT$, it is a lower bound on the
-fraction of the largest possible improvement over a random partition, $\rho_0-\OPT$, that the improvement $\rho_0-f$
-achieves. For $n\ge1000$, this ratio is \GainShareMin\nobreakdash--\GainShareMax.
-
-Algorithm $\Nik$ with $p\ge4$ does not use local search, and its costs exceed those of PBILS by
-\ExcessIinMin\nobreakdash--\ExcessIinMax\,\%, significantly on every graph, most of all for $q=0.1$
-(Fig.~\ref{fig:algos}). Algorithms CSW and A3 use local search, and their costs are close to those of PBILS. For
-$p=2$, the difference between the costs of CSW and PBILS ranges from \GnpLsTwoDiffMin{} to \GnpLsTwoDiffMax\,\%. The
-CSW cost is below the mean PBILS cost on \GnpLsTwoBetter{} of the \GnpLsTwoPairs{} graphs, significantly on
-\GnpLsTwoBetterSig{}, and on each of these graphs at least one PBILS run found a solution of at most the same cost;
-the CSW cost is significantly above the mean PBILS cost on \GnpLsTwoWorseSig{} graphs. For $p=3$, the cost of A3
-exceeds that of PBILS on all \GnpLsThreePairs{} graphs where A3 produced a solution, significantly on each, by
-\GnpLsThreeDiffMin\nobreakdash--\GnpLsThreeDiffMax\,\%. On each of these graphs, procedure $\mathrm{LS}_3$ reduced the
-cost of A2 by \LsThreeGainMin\nobreakdash--\LsThreeGainMax\,\%.
+Costs and running times on $G(n,q)$ with $n\ge100$ (Q1, Q3) are given in Tables~\ref{tab:gnp01}--\ref{tab:gnp05}.
+Figure~\ref{fig:algos} shows by what percentage the cost of the approximation algorithm exceeds the mean PBILS cost:
+the columns correspond to the algorithms and the rows to the values of~$q$. Figure~\ref{fig:time} shows the ratio of
+the running time of the approximation algorithm to that of PBILS; above the horizontal line at~1, PBILS is faster.
+Each point of Fig.~\ref{fig:algos} is the mean excess over the \Graphs{} graphs with the same $n$ and $q$, and each
+point of Fig.~\ref{fig:time} is the ratio of the mean times over these graphs. Points are missing where the
+approximation algorithm exceeded the time limit. The shaded bands in Fig.~\ref{fig:time} are 95\,\% bootstrap
+intervals of the ratios, with the runs resampled within each graph. They lie within $\pm\TimeFigHalfMax\,\%$ of the
+ratio for $n\ge200$ and within $\pm\TimeFigHalfMaxHundred\,\%$ for $n=100$, where the PBILS running times are a few
+milliseconds. At the scale of the figure, most of the bands are hidden by the lines.
 
 \begin{figure}[H]
 \centering
 \includegraphics{figures/algos_gnp.pdf}
 \caption{Excess of the approximation algorithm's cost over the PBILS cost on $G(n,q)$, in percent.}\label{fig:algos}
 \end{figure}
+
+For PBILS, the ratio $f/L$ is \GapGnpMin\nobreakdash--\GapGnpMax{} for $n\ge200$ and
+\GapHundredMin\nobreakdash--\GapHundredMax{} for $n=100$. The mean of $f/L$ over the \Graphs{} graphs decreases with
+$n$ for fixed $q$ and $p$, and increases with $p$ for fixed $q$ and $n$. On \GnpKFiveWorse{} graphs $G(n,0.5)$, the
+mean PBILS cost for $p=5$ is larger than for $p=4$, even though the optimum does not increase with $p$; hence, on each
+of these graphs, PBILS with $p=5$ misses the optimum in at least one run. For $n=10\,000$, the PBILS cost exceeds the
+optimum by a factor of at most \GapTenThousandMax. However, if every vertex is assigned to one of the $p$ clusters
+uniformly at random, independently of the other vertices, the expected cost is the number $\rho_0$ of
+Proposition~\ref{pr:sign}, and $\rho_0$ exceeds $f$ by a factor of at most \RandRatioMax{} for $n\ge1000$. The ratio
+$f/L$ therefore discriminates poorly between solutions here, and we also computed the ratio $(\rho_0-f)/(\rho_0-L)$.
+Since $L\le\OPT$, this ratio does not exceed $(\rho_0-f)/(\rho_0-\OPT)$, the fraction of the largest possible
+improvement over a random partition that PBILS achieves. For $n\ge1000$, the ratio $(\rho_0-f)/(\rho_0-L)$ is
+\GainShareMin\nobreakdash--\GainShareMax.
+
+Algorithm $\Nik$ with $p\ge4$ does not use local search, and its costs exceed those of PBILS by
+\ExcessIinMin\nobreakdash--\ExcessIinMax\,\%. The excess is significant on every graph and is largest for $q=0.1$
+(Fig.~\ref{fig:algos}). Algorithms CSW and A3 use local search, and their costs are close to those of PBILS. For
+$p=2$, the difference between the costs of CSW and PBILS ranges from \GnpLsTwoDiffMin{} to \GnpLsTwoDiffMax\,\%. The
+CSW cost is below the mean PBILS cost on \GnpLsTwoBetter{} of the \GnpLsTwoPairs{} graphs, significantly on
+\GnpLsTwoBetterSig{} of them; on each of these \GnpLsTwoBetter{} graphs, the best of the 30 PBILS runs is at least as
+good as CSW. On \GnpLsTwoWorseSig{} graphs, the CSW cost is significantly above the mean PBILS cost. For $p=3$, the
+cost of A3 exceeds that of PBILS on all \GnpLsThreePairs{} graphs where A3 produced a solution, significantly on each,
+by \GnpLsThreeDiffMin\nobreakdash--\GnpLsThreeDiffMax\,\%. On each of these graphs, procedure $\mathrm{LS}_3$ reduced
+the cost of A2 by \LsThreeGainMin\nobreakdash--\LsThreeGainMax\,\%.
 
 \begin{figure}[H]
 \centering
@@ -269,9 +284,9 @@ cost of A2 by \LsThreeGainMin\nobreakdash--\LsThreeGainMax\,\%.
 Algorithm $\Nik$ finished within the time limit on graphs with up to \MaxNIinFour{} vertices for $p=4$ and up to
 \MaxNIinFive{} vertices for $p=5$, \MaxNIinByP. CSW and A3 finished within the limit on all random graphs. The running
 time of PBILS on all random graphs and for all $p$ is at most \PbilsMaxTimeGnp~s. On graphs with 1000 and 2000
-vertices, the mean times of CSW and A3, as well as of PBILS for all $p$, are at most \GnpSmallTimeMax~s, and on graphs with
-5000 or more vertices PBILS is \GnpLsTimeMin\nobreakdash--\GnpLsTimeMax{} \GnpLsTimeTimes{} faster than CSW for $p=2$
-and A3 for $p=3$.
+vertices, the mean times of CSW and A3, as well as of PBILS for all $p$, are at most \GnpSmallTimeMax~s, and on graphs
+with 5000 or more vertices PBILS is \GnpLsTimeMin\nobreakdash--\GnpLsTimeMax{} \GnpLsTimeTimes{} faster than CSW for
+$p=2$ and A3 for $p=3$.
 
 \subsection{Real-world graphs}\label{sec:real}
 
@@ -281,72 +296,87 @@ its costs exceed those of PBILS by a factor of \RealIinPMin\nobreakdash--\RealIi
 
 On real-world graphs with 2708 or more vertices, both the cost $f$ and the bound $L$ are close to the number of vertex
 pairs within clusters. This number is at least $B_p(n)$, and $B_p(n)$ exceeds $m$ by a factor of
-\RealPairEdgeMin\nobreakdash--\RealPairEdgeMax. Hence the ratio $f/L$ for PBILS is at most \RealRatioMax{} here, and we
-compare solutions by $(f-L)/m$, that is, by the number of edited pairs in excess of the lower bound per edge of the
+\RealPairEdgeMin\nobreakdash--\RealPairEdgeMax. Hence the ratio $f/L$ for PBILS is at most \RealRatioMax{} here, and
+we compare solutions by $(f-L)/m$, that is, by the number of edited pairs in excess of the lower bound per edge of the
 graph. Normalization by $m$ is common for related quantities, such as the fraction of edges cut by a partition in
 graph partitioning~\cite{TGRV14} and the normalized frustration index of a signed graph~\cite{AW19}; measuring the
 excess over the lower bound $L$ is our choice, since the optimum is unknown. For PBILS, $(f-L)/m$ is
-\RealGapEdgesMin\nobreakdash--\RealGapEdgesMax. By~\eqref{eq:rho-cut}, the cost of a solution $M$ equals $B_p(n)-m+2\,\mathrm{cut}(M)$ plus the number of pairs within clusters in excess of $B_p(n)$.
-The bound $L$ is at least the edge-count bound~\eqref{eq:edges} and exceeds it by up to \RealLbEdgesMax$\,m$, because
-the sign matrix bound accounts for edges between clusters. On road and transit graphs, $L$ exceeds
-bound~\eqref{eq:edges} by at most \RoadLbEdgesMax$\,m$.
+\RealGapEdgesMin\nobreakdash--\RealGapEdgesMax. By~\eqref{eq:rho-cut}, the cost of a solution $M$ equals
+$B_p(n)-m+2\,\mathrm{cut}(M)$ plus the number of pairs within clusters in excess of $B_p(n)$. The bound $L$ is at
+least the edge-count bound~\eqref{eq:edges} and exceeds it by up to \RealLbEdgesMax$\,m$, because the sign matrix
+bound accounts for edges between clusters. On road and transit graphs, $L$ exceeds bound~\eqref{eq:edges} by at most
+\RoadLbEdgesMax$\,m$.
 
 For $p=2$, the difference between the costs of CSW and PBILS ranges from \RealLsTwoDiffMin{} to \RealLsTwoDiffMax\,\%,
 and for $p=3$ the difference between A3 and PBILS ranges from \RealLsThreeDiffMin{} to \RealLsThreeDiffMax\,\%. The
 CSW cost is below the PBILS cost on \RealLsTwoBetter{} of \RealLsTwoPairs{} graphs, and the A3 cost on
-\RealLsThreeBetter{} of \RealLsThreePairs; the difference is significant on \RealLsTwoBetterSig{} and
-\RealLsThreeBetterSig{} of these graphs, respectively. These include all road and transit graphs where CSW and A3
-produced solutions. On these road and transit graphs, $(f-L)/m$ for $p=2$ is
+\RealLsThreeBetter{} of \RealLsThreePairs, significantly on each of them. These include all road and transit graphs
+where CSW and A3 produced solutions. On these road and transit graphs, $(f-L)/m$ for $p=2$ is
 \RoadGapCswMin\nobreakdash--\RoadGapCswMax{} for CSW and \RoadGapPbilsTwoMin\nobreakdash--\RoadGapPbilsTwoMax{} for
 PBILS, and for $p=3$ it is \RoadGapAThreeMin\nobreakdash--\RoadGapAThreeMax{} for A3 and
 \RoadGapPbilsThreeMin\nobreakdash--\RoadGapPbilsThreeMax{} for PBILS. Over all real-world graphs where they produced
 solutions, the CSW and A3 costs are significantly above the PBILS cost on \RealLsTwoWorseSig{} of \RealLsTwoPairs{}
 and \RealLsThreeWorseSig{} of \RealLsThreePairs{} graphs, respectively.
 
-For $p=2$, solutions were also compared with spectral bisection~\cite{Fie73}. The vertices of the largest connected
-component $C$ are sorted by their entries in the eigenvector of its Laplacian matrix corresponding to the second
-smallest eigenvalue. The first $\min\{\lfloor n/2\rfloor,|C|\}$ of them form one part, and the remaining vertices of
-the component form the other. The other components, in decreasing order of size, are each added to the currently
-smaller part. The cost of this solution is lower than the PBILS cost on \SpectralBetter{} of \SpectralPairs{} graphs,
-significantly on \SpectralBetterSig{}, including all road and transit graphs, and lower than the CSW cost on \SpectralCswBetter{} of \SpectralCswPairs{}
-graphs. On road and transit graphs, at most \SpectralRoadCutMax\,\% of the edges lie between the two parts of the
-spectral bisection, whose cost exceeds $L$ by at most \RoadSpecGapMax$\,m$. Thus $L$ is close to the optimum here,
-and the gap $f-L$ for PBILS with $p=2$, from \RoadGapPbilsTwoMin$\,m$ to \RoadGapPbilsTwoMax$\,m$, is almost entirely
-due to the suboptimality of its solutions. For example, on osm\_spb with $p=2$, the spectral bisection cost exceeds $L$
-by \ExRoadSpecGap, the CSW cost by \ExRoadCswGap, and the PBILS cost by \ExRoadPbilsGap. The ratio $f/L$ rounds to
-1.000 for all three solutions, yet the cost of every PBILS solution exceeds the optimum by at least
-\ExRoadPbilsExcess.
+For $p=2$, solutions were also compared with spectral bisection~\cite{Fie73,PSL90}. The vertices of the largest
+connected component $C$ are sorted by their entries in the eigenvector of its Laplacian matrix corresponding to the
+second smallest eigenvalue. The first $\min\{\lfloor n/2\rfloor,|C|\}$ of them form one part, and the remaining
+vertices of the component form the other. The other components, in decreasing order of size, are each added to the
+currently smaller part. The cost of this solution is significantly lower than the PBILS cost on \SpectralBetter{} of
+\SpectralPairs{} graphs, including all road and transit graphs, and is lower than the CSW cost on \SpectralCswBetter{}
+of \SpectralCswPairs{} graphs. On road and transit graphs, at most \SpectralRoadCutMax\,\% of the edges lie between
+the two parts of the spectral bisection, whose cost exceeds $L$ by at most \RoadSpecGapMax$\,m$. Thus $L$ is close to
+the optimum here, and the gap $f-L$ for PBILS with $p=2$, from \RoadGapPbilsTwoMin$\,m$ to \RoadGapPbilsTwoMax$\,m$,
+is almost entirely due to the suboptimality of its solutions. For example, on osm\_spb with $p=2$, the spectral
+bisection cost exceeds $L$ by \ExRoadSpecGap, the CSW cost by \ExRoadCswGap, and the PBILS cost by \ExRoadPbilsGap.
+The ratio $f/L$ rounds to 1.000 for all three solutions, yet the cost of every PBILS solution exceeds the optimum by
+at least \ExRoadPbilsExcess.
 
 The 3600~s limit stopped \PbilsLimitRuns{} of the 30 PBILS runs on \PbilsLimitGraph{} with $p=\PbilsLimitP$; on the
-other real-world pairs, the running time of PBILS is at most \PbilsMaxTimeReal~s. At least one reported PBILS run exceeded the 600~s limit of the approximation algorithms
-on \PbilsOverCount{} pairs: \PbilsOverList\PbilsOverNote. CSW finished within the limit on \CswDonePairs{} of
-\CswRunPairs{} graphs with 1000 or more vertices, and the mean PBILS time is lower on all of them\CswSlowRunsNote. On
-graphs with $33\,227$ or more vertices where CSW finished within the limit, PBILS is
-\CswPbilsRealMin\nobreakdash--\CswPbilsRealMax{} \CswPbilsRealTimes{} faster. For $p=3$, on graphs with 2708 or more
-vertices where A3 produced a solution, A3 is faster than PBILS on \RealAThreeFaster{} of \RealAThreeTimePairs{}
-graphs\RoadAThreeNote\RealAThreeTimeNsNote. Procedure $\mathrm{LS}_3$ started from the A2 solution took at most \LsThreeMaxTime~s on
-these graphs. Of the graphs with $148\,801$ or more vertices, \RealBigApproxNote, whereas PBILS with the 3600~s limit
-produced solutions on all graphs for all $p$.
+other real-world pairs, the running time of PBILS is at most \PbilsMaxTimeReal~s. At least one reported PBILS run
+exceeded the 600~s limit of the approximation algorithms on \PbilsOverCount{} pairs: \PbilsOverList\PbilsOverNote. CSW
+finished within the limit on \CswDonePairs{} of \CswRunPairs{} graphs with 1000 or more vertices, and the mean PBILS
+time is lower on all of them\CswSlowRunsNote. On graphs with $33\,227$ or more vertices where CSW finished within the
+limit, PBILS is \CswPbilsRealMin\nobreakdash--\CswPbilsRealMax{} \CswPbilsRealTimes{} faster. For $p=3$, on graphs
+with 2708 or more vertices where A3 produced a solution, A3 is faster than PBILS on \RealAThreeFaster{} of
+\RealAThreeTimePairs{} graphs\RoadAThreeNote\RealAThreeTimeNsNote. Procedure $\mathrm{LS}_3$ started from the A2
+solution took at most \LsThreeMaxTime~s on these graphs. Of the graphs with $148\,801$ or more vertices,
+\RealBigApproxNote, whereas PBILS with the 3600~s limit produced solutions on all graphs for all $p$.
 
 \subsection{Effect of the PBILS modifications}\label{sec:ablation}
 
 To measure the effect of the three modifications of Section~\ref{sec:algorithms}, four more configurations of PBILS
-were run with the same seeds and the same protocol: the configuration of~\cite{BR26} ($T=5$, no step~3, ties broken
-by vertex index) and the configurations of this paper with one modification removed ($T=5$; without step~3; ties
-broken by vertex index). They were run on all pairs $(G,p)$ with $G(n,q)$, $n\ge1000$, and with real-world graphs of
-up to $50\,405$ vertices. Table~\ref{tab:ablation} compares each configuration with that of this paper. A pair counts
-as better (worse) if the mean cost of the configuration of this paper is lower (higher) and the Mann--Whitney test of
-the two samples of 30 costs rejects equality at level $0.05$ after the Holm correction over the pairs of the
-configuration. The cost difference is the median over the pairs of the difference of the mean costs as a percentage
-of the mean cost of this paper's configuration, so positive values favor it. The iteration ratio and the time ratio
-are the geometric means over the pairs of the ratios of the mean number of iterations and of the mean running time of
-the configuration to those of this paper's configuration. On graphs with more than $32\,767$ vertices, random
-tie-breaking is not used, and the runs with ties broken by vertex index coincided with those of this paper on all
-\AblIndexTiesIdentical{} such pairs; these pairs are excluded from that comparison.
+were run with the same seeds and the same protocol: the configuration of~\cite{BR26} ($T=5$, no step~3, ties broken by
+vertex index) and the configurations of this paper with one modification removed ($T=5$; without step~3; ties broken
+by vertex index). They were run on all pairs $(G,p)$ where $G$ is a random graph with 1000 or more vertices or a
+real-world graph with up to $50\,405$ vertices.
+
+Table~\ref{tab:ablation} compares the configuration of this paper with each of them. A pair is counted in column
+``better'' (``worse'') if the mean cost of the configuration of this paper is lower (higher) and the two-sided
+Mann--Whitney test of the two samples of 30 costs rejects equality at level $0.05$ after the Holm correction over all
+pairs on which the two configurations are compared. For each pair, we take the mean cost of the other configuration
+minus that of the configuration of this paper, as a percentage of the latter; column ``cost difference'' gives the
+median of this value over the pairs. Columns ``iteration ratio'' and ``time ratio'' give the mean number of iterations
+and the mean running time of the other configuration divided by those of the configuration of this paper, as geometric
+means over the pairs. On graphs with more than $32\,767$ vertices, random tie-breaking is not used. On all
+\AblIndexTiesIdentical{} pairs $(G,p)$ with such graphs, the runs with ties broken by vertex index coincided with
+those of the configuration of this paper, so these pairs are excluded from the comparison of these two configurations.
+
+The configuration of this paper is significantly better than that of~\cite{BR26} on \AblBRBetter{} of the
+\AblBRPairs{} pairs and significantly worse on none. Step~3 has the largest effect: without it, the configuration is
+significantly worse on \AblNoGwwBetter{} pairs, almost all with $p\ge3$. Tournament size $T=2$ and random tie-breaking
+lower the mean cost on most pairs, but the difference on a single pair is rarely significant: with $T=5$, on no pair,
+and with ties broken by vertex index, the configuration of this paper is significantly better on \AblIndexTiesBetter{}
+pairs and significantly worse on \AblIndexTiesWorse. With $T=5$, the mean cost is higher on \AblTFiveLower{} pairs and
+lower on \AblTFiveHigher{}, and with ties broken by vertex index, it is higher on \AblIndexTiesLower{} pairs and lower
+on \AblIndexTiesHigher{}. In both cases, the sign test over the pairs rejects equality with $p$-value below $10^{-6}$.
 
 \begin{table}[H]
 \centering\footnotesize
-\caption{PBILS configurations compared with the configuration of this paper.}\label{tab:ablation}
+\caption{PBILS configurations compared with the configuration of this paper. Columns ``better'' and ``worse'' give the
+numbers of pairs on which the configuration of this paper is significantly better and significantly worse. A positive
+cost difference means that the configuration of this paper is better. The ratios are those of the listed configuration
+to the configuration of this paper.}\label{tab:ablation}
 \begin{tabular}{llrrrrrr}
 \toprule
 configuration & $p$ & pairs & better & worse & cost difference, \% & iteration ratio & time ratio \\
@@ -356,19 +386,10 @@ configuration & $p$ & pairs & better & worse & cost difference, \% & iteration r
 \end{tabular}
 \end{table}
 
-The configuration of this paper is significantly better than that of~\cite{BR26} on \AblBRBetter{} of the
-\AblBRPairs{} pairs and worse on none. Step~3 has the largest effect: without it, the configuration is significantly
-worse on \AblNoGwwBetter{} pairs, almost all with $p\ge3$. Tournament size $T=2$ and random tie-breaking lower the
-mean cost on most pairs, but the difference on a single pair is rarely significant: with $T=5$, on no pair, and with
-ties broken by vertex index, the configuration of this paper is significantly better on \AblIndexTiesBetter{} pairs
-and worse on \AblIndexTiesWorse. With $T=5$, the mean cost is higher on \AblTFiveLower{} pairs and lower on
-\AblTFiveHigher{}, and with ties broken by vertex index, it is higher on \AblIndexTiesLower{} pairs and lower on
-\AblIndexTiesHigher{}. In both cases, the sign test over the pairs rejects equality with $p$-value below $10^{-6}$.
-
 The running times differ for two reasons. First, the configuration of this paper performs more iterations before the
-incumbent stops improving for $E_s$ consecutive iterations: the configuration of~\cite{BR26} performs
-\AblBRIterGeo{} times as many. This is the effect of step~3: it does not make an iteration longer (without it, the
-time per iteration is \AblNoGwwIterTimeGeo{} times that with it), but without it the number of iterations is
-\AblNoGwwIterGeo{} times that with it. Second, with ties broken by vertex index, the number of iterations is almost the
-same (ratio \AblIndexTiesIterGeo), and an iteration takes \AblIndexTiesIterTimeGeo{} times as long as with random
-ties. Tournament size $T=2$ changes neither the number of iterations nor the time noticeably.
+incumbent stops improving for $E_s$ consecutive iterations: the configuration of~\cite{BR26} performs \AblBRIterGeo{}
+times as many. This is the effect of step~3: removing it multiplies the number of iterations by \AblNoGwwIterGeo{} and
+leaves the time per iteration almost unchanged (ratio \AblNoGwwIterTimeGeo). Second, with ties broken by vertex index,
+the number of iterations is almost the same (ratio \AblIndexTiesIterGeo), and an iteration takes
+\AblIndexTiesIterTimeGeo{} times as long as with random tie-breaking. Tournament size $T=2$ changes neither the number
+of iterations nor the time noticeably.

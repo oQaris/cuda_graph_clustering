@@ -28,10 +28,10 @@ organisms~\cite{DV15}. In triple patterning lithography, the features of a chip 
 as to minimize the number of pairs of close features on the same mask plus the weighted number of stitches, where a
 feature is split between two masks~\cite{YYDP15}. In the signed network, haplotype assembly, and lithography
 applications, the graphs are sparse and often weighted, and a vertex pair may be neither similar nor dissimilar, so
-these problems generalize the problem considered here rather than being its instances. Despite these applications,
-the bounded variant has received less attention than the unbounded one: algorithms for the unbounded problem do not
-carry over directly to the case of $p$ clusters, and before~\cite{GG06} the only known result for it was a
-3-approximation algorithm for $p=2$~\cite{BBC04}.
+these problems generalize the problem considered here rather than being its instances. Despite these applications, the
+bounded variant has received less attention than the unbounded one: algorithms for the unbounded problem do not carry
+over directly to the case of $p$ clusters, and before~\cite{GG06} the only known approximation algorithm for the
+minimization problem with at most $p$ clusters was a 3-approximation algorithm for $p=2$~\cite{BBC04}.
 
 In 1986, K\v{r}iv\'{a}nek and Mor\'{a}vek proved that the problem without a bound on the number of clusters is
 NP-hard~\cite{KM86}. In 2004, its NP-hardness was also established by Bansal, Blum, and Chawla~\cite{BBC04} and,
@@ -46,14 +46,15 @@ $\alpha$ times the optimal cost. Algorithms with a proven approximation ratio ar
 A polynomial-time approximation scheme is a family of such algorithms whose approximation ratios are arbitrarily
 close to~1.
 
-For the problem without a bound on the number of clusters, \cite{CGW05} gave a 4-approximation algorithm that rounds
-a solution of the standard linear relaxation of the problem (Section~\ref{sec:bounds}) and proved that the problem is
-APX-hard. The ratio was improved to 2.5 in~\cite{ACN08} and to 2.06 in~\cite{CMSY15}. Since the integrality gap of
-the standard linear relaxation can be arbitrarily close to~2, the ratios $1.994+\varepsilon$ for any $\varepsilon>0$~\cite{CLN22},
-1.73~\cite{CLLN23}, and 1.485~\cite{CCLLNV24} were obtained with stronger relaxations related to the
-Sherali--Adams hierarchy. The standard relaxation has a number of constraints cubic in the number of vertices, which
-motivates combinatorial algorithms that do not solve linear relaxations. The randomized combinatorial algorithm
-Pivot~\cite{ACN08} is a 3-approximation, and its variant Modified-Pivot~\cite{BCCGM25} achieves a ratio of 2.997.
+For the problem without a bound on the number of clusters, \cite{CGW05} gave a 4-approximation algorithm that rounds a
+solution of the standard linear relaxation of the problem (Section~\ref{sec:bounds}) and proved that the problem is
+APX-hard. The ratio was improved to 2.5 in~\cite{ACN08} and to 2.06 in~\cite{CMSY15}. Since the integrality gap of the
+standard linear relaxation can be arbitrarily close to~2, the ratios $1.994+\varepsilon$ for any
+$\varepsilon>0$~\cite{CLN22}, 1.73~\cite{CLLN23}, and 1.485~\cite{CCLLNV24} were obtained with stronger relaxations
+related to the Sherali--Adams hierarchy. The standard relaxation has a number of constraints cubic in the number of
+vertices, which motivates combinatorial algorithms that do not solve linear relaxations. The randomized combinatorial
+algorithm Pivot~\cite{ACN08} is a 3-approximation, and its variant Modified-Pivot~\cite{BCCGM25} achieves a ratio of
+2.997.
 
 For the problem with at most $p$ clusters and fixed~$p$, Giotis and Guruswami designed a randomized polynomial-time
 approximation scheme~\cite{GG06}. In a model where the algorithm may ask whether two vertices belong to the same
@@ -86,7 +87,7 @@ The goal of this paper is to assess how close PBILS solutions are to optimal one
 compare PBILS with approximation algorithms. We address three questions.
 \begin{enumerate}[label=Q\arabic*.,leftmargin=*,itemsep=0pt,parsep=0pt,topsep=3pt]
 \item How far is the cost of a PBILS solution from the optimum?
-\item Which lower bounds make it possible to check this, and how expensive are they to compute?
+\item Which lower bounds make it possible to estimate this gap, and how expensive are they to compute?
 \item How does PBILS compare with approximation algorithms in solution cost and running time?
 \end{enumerate}
 
@@ -99,17 +100,17 @@ Our main contributions are as follows.
 \begin{itemize}[leftmargin=*,itemsep=2pt,parsep=0pt,topsep=3pt]
 \item A comparison of four lower bounds on the optimum in terms of value and computation time (Q2): the vertex subset
 bound, the bound from packings of induced $P_3$s~\cite{BFG22}, the linear relaxation LP+ with clique
-inequalities~\cite{CR93} for the sets used by the first bound, and the spectral bound based on the sign matrix with a
-diagonal shift, which is the dual bound of a semidefinite relaxation~\cite{FJ97,DP93}. The spectral bound was computed
-and certified on graphs with up to $282\,480$ vertices.
-\item Certificates of optimality for PBILS solutions obtained from the lower bounds: on noisy cluster graphs with
+inequalities~\cite{CR93} for the sets used by the first bound, and the sign matrix bound, a spectral bound with a
+diagonal shift (Proposition~\ref{pr:sign}), which is the dual bound of a semidefinite relaxation~\cite{FJ97,DP93}. The
+sign matrix bound was computed and certified on graphs with up to $282\,480$ vertices.
+\item Certificates, obtained from the lower bounds, that PBILS solutions are optimal: on noisy cluster graphs with
 1000 and 5000 vertices and two clusters, on four small real-world graphs for $p=2$, and on one of them also for
-$p=3$. On the same kind of noisy cluster graphs with three and five clusters, the optimum is bracketed from above by
+$p=3$. On noisy cluster graphs of the same sizes with three and five clusters, the optimum is bounded from above by
 the cost of the planted partition and from below by the lower bounds (Q1).
 \item A comparison of PBILS, in solution cost and running time, with the best of the approximation algorithms of
 Section~\ref{sec:algorithms} for each $p$: CSW for $p=2$, A3 for $p=3$, and $\Nik$ for $p\ge4$. To compare running
 times on the same hardware, we implemented CSW, A3, and $\Nik$ on the GPU. On real-world graphs with $p=2$, solutions
-are also compared with spectral bisection~\cite{Fie73} (Q3).
+are also compared with spectral bisection~\cite{Fie73,PSL90} (Q3).
 \item Three modifications of the GPU implementation of PBILS~\cite{BR26}: tournament size~2, the ``go with the
 winners'' step~\cite{AV94}, and random tie-breaking in local search (Section~\ref{sec:algorithms}). With them, PBILS
 finds significantly better solutions than the implementation of~\cite{BR26} on \AblBRBetter{} of \AblBRPairs{} pairs

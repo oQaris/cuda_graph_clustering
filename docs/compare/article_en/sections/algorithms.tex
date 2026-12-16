@@ -11,7 +11,8 @@ with $V_a\setminus\{v\}$ and $V_b$ with $V_b\cup\{v\}$. By~\eqref{eq:rho}, this 
 \begin{equation}\label{eq:move}
   (|V_b|-|V_a|+1)-2\,\bigl(|N(v)\cap V_b|-|N(v)\cap V_a|\bigr).
 \end{equation}
-At each step, procedure $\mathrm{LS}_p$~\cite{Mor} performs the move that decreases $\rho$ the most.
+At each step, procedure $\mathrm{LS}_p$~\cite{Mor} (Algorithm~\ref{alg:ls}) performs the move that decreases $\rho$
+the most.
 
 \begin{algo}{Procedure $\mathrm{LS}_p$}\label{alg:ls}
 \algin{a graph $G=(V,E)$ and a cluster graph $M=M(V_1,\dots,V_p)$.}
@@ -23,9 +24,9 @@ At each step, procedure $\mathrm{LS}_p$~\cite{Mor} performs the move that decrea
 \end{algsteps}
 \end{algo}
 
-Each move in step~3 decreases $\rho$ by at least one, so the number of moves is at most $\rho(G,M)$ for the input
-graph $M$. The procedure returns a local optimum, that is, a graph in which moving any vertex to another set does not
-decrease $\rho$. Procedure $\mathrm{LS}_2$ coincides with procedure LS of~\cite{CSW08,IIM19}.
+Each move in step~3 decreases $\rho$ by at least one, so the number of moves is at most the cost $\rho(G,M)$ of the
+initial solution~$M$. The procedure returns a local optimum, that is, a graph in which moving any vertex to another
+set does not decrease $\rho$. Procedure $\mathrm{LS}_2$ coincides with procedure LS of~\cite{CSW08,IIM19}.
 
 \subsection{Algorithms for \texorpdfstring{$p=2$}{p = 2}}
 
@@ -101,9 +102,9 @@ $\rho(G,M)\le(3-6/n)^{p-1}\OPT\le3^{p-1}\OPT$.
 \end{theorem}
 
 For $n\ge3$, procedure $\mathrm P(G,2)$ executes step~2, so algorithm $\mathrm N^1_2$ coincides with BBC. Since
-procedure $\mathrm{LS}_2$ never increases $\rho$, the cost of CSW never exceeds that of $\mathrm N^1_2$. Each graph
-among which procedure $\mathrm P(G,3)$ chooses is either $K_n$ or the graph $M_{uv}$ of algorithm A2 for some pair
-$(u,v)$ with $v\notin N[u]$; hence the costs of A2 and A3 never exceed that of $\mathrm N^1_3$.
+procedure $\mathrm{LS}_2$ never increases $\rho$, the cost of CSW never exceeds that of $\mathrm N^1_2$. Each of the
+graphs among which procedure $\mathrm P(G,3)$ chooses is either $K_n$ or the graph $M_{uv}$ of algorithm A2 for some
+pair $(u,v)$ with $v\notin N[u]$; hence the costs of A2 and A3 never exceed that of $\mathrm N^1_3$.
 
 \subsection{Population-based iterated local search}
 
@@ -114,14 +115,15 @@ of these solutions becomes the incumbent. Each iteration consists of four steps.
 \begin{enumerate}[label=\arabic*.,leftmargin=*]
 \item Tournament selection picks a solution from the population $N_{\mathrm{pop}}$ times: each time, $T$ random solutions
 are drawn and the one with the smallest $\rho$ is selected.
-\item Each selected solution is improved by procedure $\mathrm{LS}_p$. If several moves decrease $\rho$ the most, the
-procedure takes the one whose vertex $v$ has the smallest value of $(av+b)\bmod n$, where the vertices are numbered
-from $0$ to $n-1$, $a$ is drawn uniformly from the numbers in $\{1,\dots,n-1\}$ coprime to~$n$, and $b$ uniformly
-from $\{0,\dots,n-1\}$, anew for each solution and iteration; among equally good moves of one vertex, it takes the
-cluster with the smallest index. If the best of the obtained local optima is better than the incumbent, it becomes the
-new incumbent.
-\item A fraction $g$ of the worst local optima, that is, $\lfloor gN_{\mathrm{pop}}\rfloor$ solutions, is replaced with
-copies of the same number of best ones (the ``go with the winners'' scheme~\cite{AV94}).
+\item Each selected solution is improved by procedure $\mathrm{LS}_p$. Ties between moves that decrease $\rho$ the
+most are broken as follows. The vertices are numbered from $0$ to $n-1$. For each solution and each iteration, two
+numbers are drawn uniformly at random: $\beta$ from the numbers in $\{1,\dots,n-1\}$ coprime to~$n$, and $\gamma$ from
+$\{0,\dots,n-1\}$. The procedure takes the move of the vertex $v$ with the smallest value of $(\beta v+\gamma)\bmod n$
+and, among equally good moves of this vertex, the move to the cluster with the smallest index. If the best of the
+obtained local optima is better than the incumbent, it becomes the new incumbent.
+\item The $\lfloor gN_{\mathrm{pop}}\rfloor$ worst local optima are replaced with copies of the $\lfloor
+gN_{\mathrm{pop}}\rfloor$ best ones, where $g$ is the replacement fraction (the ``go with the winners''
+scheme~\cite{AV94}).
 \item Each solution is perturbed: every vertex moves, with probability $\delta$, to another cluster chosen uniformly
 at random. The perturbed solutions form the next population.
 \end{enumerate}
@@ -129,15 +131,16 @@ The algorithm stops when the incumbent has not improved for $E_s$ consecutive it
 iterations.
 
 The implementation of~\cite{BR26} differs from the algorithm of~\cite{Mor} as follows. It processes the solutions of
-the population in parallel on the GPU, one thread block per solution, and supports any $p\le64$. For each solution,
-it stores the cluster sizes and the numbers $|N(v)\cap V_b|$ for all vertices $v$ and clusters $V_b$, from which the
-change~\eqref{eq:move} of any move is found in $O(1)$ time; after a move, only the numbers of the neighbors of the
-moved vertex change, each by one, whereas the implementation of~\cite{Mor} stores the changes~\eqref{eq:move}
-themselves and updates them for all $n$ vertices after every move. Random numbers come from a counter-based generator,
-so a run with a given seed is reproducible, and the CPU and GPU versions of this implementation produce the same
-solutions. A perturbed vertex moves to another cluster chosen uniformly at random, whereas in~\cite{Mor} it moves to
-the other cluster with the smallest change~\eqref{eq:move}; for $p=2$ the two rules coincide. The incumbent is updated only with local optima, whereas
-in~\cite{Mor} perturbed solutions are also taken into account.
+the population in parallel on the GPU, one thread block per solution, and supports any $p\le64$. For each solution, it
+stores the cluster sizes and the numbers $|N(v)\cap V_b|$ for all vertices $v$ and clusters $V_b$, from which the
+change~\eqref{eq:move} of any move is found in $O(1)$ time. When a vertex $u$ moves from $V_a$ to $V_b$, only the
+numbers $|N(v)\cap V_a|$ and $|N(v)\cap V_b|$ of its neighbors $v$ change, each by one. The implementation
+of~\cite{Mor} instead stores the changes~\eqref{eq:move} themselves and updates them for all $n$ vertices after every
+move. Random numbers come from a counter-based generator, so a run with a given seed is reproducible, and the CPU and
+GPU versions of this implementation produce the same solutions. A perturbed vertex moves to another cluster chosen
+uniformly at random, whereas in~\cite{Mor} it moves to the other cluster with the smallest change~\eqref{eq:move}; for
+$p=2$ the two rules coincide. The incumbent is updated only with local optima, whereas in~\cite{Mor} perturbed
+solutions are also taken into account.
 
 Three modifications are new in this paper: the tournament size is $T=2$ instead of $T=5$ in~\cite{Mor,BR26}; step~3
 is added; and ties in step~2 are broken by the random order described above instead of by the smallest vertex
@@ -146,17 +149,20 @@ vertex index. The effect of each new modification is measured in Section~\ref{se
 
 \subsection{Implementation of the approximation algorithms}
 
-In procedure $\mathrm{LS}_p$, the best move is found using max-trees that store, for vertices $x\in V_a$, the quantity
-$|N(x)\cap V_b|-|N(x)\cap V_a|$. One step of the procedure takes $O(p^2+p(d(v)+1)\log n)$ operations. Algorithms
-$\Nik$ and A2 are implemented by enumerating solutions, with $\rho$ updated from vertex degrees and triangle counts;
-our implementation of $\Nik$ runs in $O(n^{p+1})$ time. The outputs of our programs matched those of straightforward
-implementations of procedure $\mathrm{LS}_p$ and algorithms CSW, A1, A2, and $\Nik$ on random graphs with 2 to 9
-vertices.
+In procedure $\mathrm{LS}_p$, the best move is found using binary trees whose inner nodes store maxima: for each
+ordered pair of different clusters $V_a$, $V_b$, a tree stores the quantities $|N(x)\cap V_b|-|N(x)\cap V_a|$ for the
+vertices $x\in V_a$. A step of the procedure that moves a vertex $v$ takes $O(p^2+p(d(v)+1)\log n)$ operations.
+Algorithms $\Nik$ and A2 are implemented by enumerating solutions, with $\rho$ updated from vertex degrees and
+triangle counts; our implementation of $\Nik$ runs in $O(n^{p+1})$ time. The outputs of our programs matched those of
+straightforward implementations of procedure $\mathrm{LS}_p$ and algorithms CSW, A1, A2, and $\Nik$ on random graphs
+with 2 to 9 vertices.
 
-Algorithms CSW, A3, and $\Nik$ are also implemented on the GPU. In CSW, each thread block performs the descent from
-its own initial solution; in A2, a block enumerates the solutions with a single first pivot vertex $u$; in $\Nik$ for
-$p\ge4$, those with the first two pivot vertices fixed; and procedure $\mathrm{LS}_3$ runs in a single block. Instead
-of max-trees, the descent keeps maxima over groups of 256 vertices and, after a move, recomputes only the groups in
-which labels or neighbor counts have changed. In CSW and A3, the choice of move and the tie-breaking order of solutions
-with equal $\rho$ are the same as on the CPU; the CPU and GPU implementations of all three algorithms produced
-identical costs on every pair $(G,p)$ for which both were obtained.
+Algorithms CSW, A3, and $\Nik$ are also implemented on the GPU. In CSW, each thread block runs procedure
+$\mathrm{LS}_2$ from its own initial solution. In A2, each block enumerates the graphs $M_{uv}$ for one vertex $u$ at
+a time; in A3, procedure $\mathrm{LS}_3$ then runs in a single block. In $\Nik$ for $p\ge4$, each block fixes the
+vertices~$u$ at the first two levels of the recursion of procedure~$\mathrm P$ and enumerates all solutions with this
+choice. Instead of binary trees, procedure $\mathrm{LS}_p$ in the GPU implementations of CSW and A3 keeps maxima over
+groups of 256 vertices and, after a move, recomputes the maxima only for the groups that contain the moved vertex or
+its neighbors. In CSW and A3, the choice of move and the tie-breaking order of solutions with equal $\rho$ are the
+same as on the CPU; the CPU and GPU implementations of all three algorithms produced identical costs on every pair
+$(G,p)$ for which both were obtained.
