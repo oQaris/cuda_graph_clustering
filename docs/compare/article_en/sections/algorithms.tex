@@ -51,10 +51,10 @@ Let $p=2$. For every graph $G$, algorithm CSW finds a graph $M\in\mathcal M_{\le
 
 \subsection{Algorithms for \texorpdfstring{$p=3$}{p = 3}}
 
-For $p=3$, \cite{IIM19} proposed algorithms A1, A2, and A3. Algorithm A1 takes the closed neighborhood of a vertex as
-the first cluster and splits the remaining vertices into at most two clusters with algorithm CSW; its approximation
-ratio is~6 and its running time is $O(n^6)$~\cite[Theorem~3, Remark~1]{IIM19}. Algorithm A2 (Algorithm~\ref{alg:a2})
-does not use local search.
+For $p=3$, \cite{IIM19} proposed algorithms A1, A2, and A3. Algorithm A1 takes the closed neighborhood of each vertex
+in turn as the first cluster, splits the remaining vertices into at most two clusters with algorithm CSW, and returns
+the solution closest to $G$ among those obtained; the approximation ratio of A1 is~6 and its running time is
+$O(n^6)$~\cite[Theorem~3, Remark~1]{IIM19}. Algorithm A2 (Algorithm~\ref{alg:a2}) does not use local search.
 
 \begin{algo}{A2}\label{alg:a2}
 \algin{a graph $G=(V,E)$ with $n=|V|\ge3$.}
@@ -165,4 +165,4 @@ choice. Instead of binary trees, procedure $\mathrm{LS}_p$ in the GPU implementa
 groups of 256 vertices and, after a move, recomputes the maxima only for the groups that contain the moved vertex or
 its neighbors. In CSW and A3, the choice of move and the tie-breaking order of solutions with equal $\rho$ are the
 same as on the CPU; the CPU and GPU implementations of all three algorithms produced identical costs on every pair
-$(G,p)$ for which both were obtained.
+$(G,p)$ for which both costs were obtained.

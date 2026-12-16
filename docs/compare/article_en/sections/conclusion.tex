@@ -3,10 +3,11 @@
 \textit{Q1.} On small random graphs where the optimum could be found, PBILS found it in \ExactPbilsHitRuns{} of
 \ExactPbilsRuns{} runs, and on small noisy cluster graphs in every run. On large noisy cluster graphs with two
 clusters, the lower bounds prove that the PBILS solutions are optimal; with three and five clusters, the PBILS cost
-exceeds the optimum by at most \PlantedErrMax\,\%, and on graphs with 5000 vertices by a fraction of a percent. On
-large random graphs, PBILS achieves most of the largest possible improvement over a random partition. On road and
-transit graphs with $p=2$ and $p=3$, PBILS solutions are noticeably worse than optimal: spectral bisection, CSW, and
-A3 find better solutions, and for $p=2$ the lower bound on these graphs is close to the optimum.
+exceeds the optimum by at most \PlantedErrMax\,\%, and on graphs with 5000 vertices by at most
+\PlantedErrMaxFiveThousand\,\%. On large random graphs, PBILS achieves most of the largest possible improvement over a
+random partition. On road and transit graphs with $p=2$ and $p=3$, PBILS solutions are noticeably worse than optimal:
+spectral bisection, CSW, and A3 find better solutions, and for $p=2$ the lower bound on these graphs is close to the
+optimum.
 
 \textit{Q2.} On large graphs, the sign matrix bound with a tuned diagonal shift is the strongest of the computed
 bounds: it is always the largest on random graphs with 200 or more vertices, almost always on real-world graphs, and
@@ -20,12 +21,13 @@ solved on graphs with more than 120 vertices.
 \textit{Q3.} Algorithm $\Nik$, which uses no local search, gives noticeably worse costs than PBILS. Algorithms CSW and
 A3, which use local search, give costs close to those of PBILS: on random graphs with 100 or more vertices, the CSW
 cost is slightly below the mean PBILS cost on some of them, while the A3 cost is always slightly higher; on road and
-transit graphs, both beat PBILS wherever they produced a solution. PBILS, CSW, A3, and $\Nik$ were compared on the
-GPU. On random and noisy cluster graphs with 5000 or more vertices, PBILS is faster than CSW and A3. On real-world
-graphs with 1000 or more vertices, PBILS is faster than CSW wherever CSW finished within the time limit, whereas A3 is
-faster than PBILS on most of the real-world graphs with 2708 or more vertices where A3 produced a solution. At the
-same time, CSW applies only to $p=2$, A3 applies only to $p=3$, and $\Nik$ with $p=5$ fits into the time limit only on
-small graphs, whereas PBILS, with a longer time limit, produced solutions on all graphs for all~$p$.
+transit graphs, both have lower costs than PBILS wherever they produced a solution. PBILS, CSW, A3, and $\Nik$ were
+compared on the GPU. On random and noisy cluster graphs with 5000 or more vertices, PBILS is faster than CSW and A3.
+On real-world graphs with 1000 or more vertices, PBILS is faster than CSW wherever CSW finished within the time limit,
+whereas A3 is faster than PBILS on most of the real-world graphs with 2708 or more vertices where A3 produced a
+solution. At the same time, CSW applies only to $p=2$, A3 applies only to $p=3$, and $\Nik$ with $p=5$ fits into the
+time limit only on small graphs, whereas PBILS, with a longer time limit, produced solutions on all graphs for
+all~$p$.
 
 The three modifications of PBILS improve its solutions: compared with the implementation of~\cite{BR26}, the mean cost
 is significantly lower on \AblBRBetter{} of \AblBRPairs{} pairs $(G,p)$, where $G$ is a random graph with 1000 or more

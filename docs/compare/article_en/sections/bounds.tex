@@ -222,7 +222,7 @@ The vector $z$ shifts the diagonal of $J$. In the experiments, $z$ is obtained b
 method~\cite{BM03}. We approximately minimize $\operatorname{tr}(JY)$ over the matrices $Y=WW^\top$, where every row
 $w_v$ of $W$ has unit length, and set $z_v=-w_v(JW)_v^\top$, where $(JW)_v$ is row $v$ of $JW$. The bound is computed
 from this $z$ and remains valid regardless of the accuracy of the minimization. For partitioning a graph into $p$
-parts, there is also the spectral cut bound of Donath and Hoffman~\cite{DH73,HMPR95}. The bound for $\CE$ derived from
+parts, there is also the spectral cut bound of Donath and Hoffman~\cite{DH73}. The bound for $\CE$ derived from
 it exceeded the largest of the four bounds of this section by at most~1 on the graphs of Section~\ref{sec:setup}, so
 we do not consider it here. It was larger only on city\_roads\_l (Section~\ref{sec:real}) for $p=2$ and $p=3$; this
 graph is connected, and bound~\eqref{eq:conn} on it is at least the Donath--Hoffman bound.
