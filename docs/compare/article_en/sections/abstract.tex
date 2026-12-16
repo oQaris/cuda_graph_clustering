@@ -13,14 +13,14 @@ cluster graphs with 1000 and 5000 vertices and two clusters, on four small real-
 them also for $p=3$. On noisy cluster graphs of the same sizes with three and five clusters, the PBILS cost exceeds
 the optimum by at most \PlantedErrMax\,\%. On random graphs with 100 or more vertices, the costs of $\Nik$, where it
 finished within the time limit, exceed the mean PBILS costs by \ExcessIinMin\nobreakdash--\ExcessIinMax\,\%, while the
-costs of CSW and A3 exceed them by at most \GnpLsTwoDiffMax\,\% and \GnpLsThreeDiffMax\,\%, respectively. On road and
-transit graphs, spectral bisection for $p=2$ and, where they finished, CSW and A3 produce better solutions than PBILS.
-PBILS is faster than CSW and A3 on random and noisy cluster graphs with 5000 or more vertices, whereas on real-world
-graphs with 2708 or more vertices A3 is faster than PBILS on \RealAThreeFaster{} of the \RealAThreeTimePairs{} graphs
-where A3 produced a solution. We also propose three modifications of the GPU implementation of PBILS; with them, its
-solutions are significantly better than without them on \AblBRBetter{} of \AblBRPairs{} pairs (graph, $p$) and
-significantly worse on none; the \AblBRPairs{} pairs cover random graphs with 1000 or more vertices and real-world
-graphs with up to $50\,405$ vertices.
+costs of CSW and A3 do not exceed them by more than \GnpLsTwoDiffMax\,\% and \GnpLsThreeDiffMax\,\%, respectively. On
+road and transit graphs, spectral bisection for $p=2$ and, where they finished, CSW and A3 produce better solutions
+than PBILS. PBILS is faster than CSW and A3 on random and noisy cluster graphs with 5000 or more vertices, whereas on
+real-world graphs with 2708 or more vertices A3 is faster than PBILS on \RealAThreeFaster{} of the
+\RealAThreeTimePairs{} graphs where A3 produced a solution. We also propose three modifications of the GPU
+implementation of PBILS; with them, its solutions are significantly better than without them on \AblBRBetter{} of
+\AblBRPairs{} pairs (graph, $p$) and significantly worse on none; the \AblBRPairs{} pairs cover random graphs with
+1000 or more vertices and real-world graphs with up to $50\,405$ vertices.
 
 \medskip\noindent\textbf{Keywords:} cluster editing, cluster graph, lower bounds, approximation algorithms,
 iterated local search, GPU.
