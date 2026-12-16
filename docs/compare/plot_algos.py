@@ -1,9 +1,11 @@
 # Рисунок для статьи: на сколько процентов значение лучшего при данном k приближённого алгоритма (CSW при k = 2, A3 при
-# k = 3, N¹ₖ при k = 4, 5; tables.APX) больше значения PBILS (среднего по запускам) на G(n, p) в зависимости от n, по
-# панели на p. Цвет и маркер задают k, как на рис. time_gnp (plot_time.py). Данные — docs/data/compare/*.jsonl, их
-# читает tables.collect; точка — среднее по графам набора параметров (tables.aggregate). Средние положительны
-# (проверка ниже): графы, где CSW лучше PBILS, называет текст п. sec:gnp.
-#   python docs/compare/plot_algos.py
+# k = 3, N¹ₖ при k = 4, 5; tables.APX) больше значения PBILS (среднего по запускам) на G(n, p) в зависимости от n:
+# столбец панелей на алгоритм, строка на p, на панели одна линия. Значения при разных p местами почти совпадают, поэтому
+# серии p разнесены по строкам, а не наложены; ось y общая в столбце. Цвет и тип линии серии p — как в легенде. Данные —
+# docs/data/compare/*.jsonl, их читает tables.collect; точка — среднее по графам набора параметров (tables.aggregate).
+# Ось y столбца логарифмическая, если все его средние положительны, иначе линейная с линией нуля: графы, где CSW лучше
+# PBILS, называет текст п. sec:gnp. Язык подписей и каталог статьи — как в tables.py (--lang).
+#   python docs/compare/plot_algos.py [--lang en]
 import os
 
 import matplotlib
@@ -11,50 +13,78 @@ import matplotlib
 matplotlib.use('Agg')
 import matplotlib.pyplot as plt  # noqa: E402
 from matplotlib.lines import Line2D  # noqa: E402
+from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter, NullLocator  # noqa: E402
 
-from instances import GNP_DENSITIES, GNP_KS, ROOT  # noqa: E402
-from plot_time import COLORS, LABELS, MARKERS  # noqa: E402
+import tables  # noqa: E402
+from instances import GNP_DENSITIES, GNP_KS  # noqa: E402
+from plot_time import ALGOS, COLORS, DASHES, equals, setup  # noqa: E402
 from tables import GNP_MAIN, aggregate, collect, gnp_name  # noqa: E402
 
-OUT = os.path.join(ROOT, 'docs', 'compare', 'article', 'figures', 'algos_gnp.pdf')
+NAME = 'algos_gnp.pdf'
+TEXT = {'ru': {'excess': 'превышение, %'}, 'en': {'excess': 'excess, %'}}  # подпись оси y
+LINES = (DASHES[0], DASHES[1], DASHES[3])  # тип линии серии p
 
 
-def main():
-    rows = aggregate(collect())
-    plt.rcParams.update({'font.family': 'serif', 'font.serif': ['DejaVu Serif'], 'mathtext.fontset': 'cm',
-                         'font.size': 8, 'axes.linewidth': 0.6, 'xtick.major.width': 0.6,
-                         'ytick.major.width': 0.6})
-    fig, axes = plt.subplots(1, len(GNP_DENSITIES), figsize=(16 / 2.54, 5.0 / 2.54), sharey=True)
+def number(v, _=None):
+    # подпись деления: 0,05 или 20 с десятичным разделителем языка
+    return tables.decimal(f'{v:g}', tex=False)
+
+
+def plot(rows):
+    fig, axes = plt.subplots(len(GNP_DENSITIES), len(GNP_KS), figsize=(16 / 2.54, 10.8 / 2.54), sharex=True,
+                             sharey='col', squeeze=False)
 
     def excess(p, n, k):
         r = rows.get((gnp_name(n, p), k))
         return None if r is None else r.get('excess_apx')
 
-    values = [x for p in GNP_DENSITIES for k in GNP_KS for n in GNP_MAIN if (x := excess(p, n, k)) is not None]
-    assert min(values) > 0, 'среднее превышение не положительно: нужна отметка таких точек на рисунке'
-    for ax, p in zip(axes, GNP_DENSITIES):
-        for i, k in enumerate(GNP_KS):
-            pts = [(n, x) for n in GNP_MAIN if (x := excess(p, n, k)) is not None]
-            if pts:
-                # меньшие k поверх: крупный ромб N¹₅ виден вокруг треугольника N¹₄, где их значения совпадают
-                ax.plot(*zip(*pts), color=COLORS[i], marker=MARKERS[i], markersize=4, linewidth=1.2, zorder=10 - i)
+    for j, k in enumerate(GNP_KS):
+        lines = {p: [(n, x) for n in GNP_MAIN if (x := excess(p, n, k)) is not None] for p in GNP_DENSITIES}
+        values = [x for pts in lines.values() for _, x in pts]
+        log = min(values) > 0  # шкала одна на столбец: ось y в нём общая
+        for i, p in enumerate(GNP_DENSITIES):
+            ax = axes[i, j]
+            if lines[p]:
+                ax.plot(*zip(*lines[p]), color=COLORS[i], linestyle=LINES[i], linewidth=1.2)
+            if not log:
+                ax.axhline(0.0, color='#9a9a96', linewidth=0.6, zorder=1)
+            ax.grid(True, which='major', color='#e4e4e0', linewidth=0.5)
+            ax.set_axisbelow(True)
+        ax = axes[0, j]
         ax.set_xscale('log')
-        ax.set_yscale('log')
-        ax.set_ylim(min(values) / 1.6, 200)
         ax.set_xlim(GNP_MAIN[0] / 1.3, GNP_MAIN[-1] * 1.3)
-        ax.set_title(f'$p = {p}$'.replace('.', '{,}'), fontsize=8)
-        ax.set_xlabel('$n$')
-        ax.grid(True, which='major', color='#e4e4e0', linewidth=0.5)
-        ax.set_axisbelow(True)
-    axes[0].set_ylabel('превышение, %')
-    handles = [Line2D([], [], color=COLORS[i], marker=MARKERS[i], markersize=4, linewidth=1.2, label=LABELS[k])
-               for i, k in enumerate(GNP_KS)]
-    fig.legend(handles=handles, loc='lower center', ncol=len(handles), frameon=False, bbox_to_anchor=(0.5, -0.02))
-    fig.tight_layout(rect=(0, 0.08, 1, 1))
-    os.makedirs(os.path.dirname(OUT), exist_ok=True)
-    fig.savefig(OUT)
+        ax.xaxis.set_major_locator(LogLocator(base=10, numticks=10))  # на узкой панели иначе нет деления 10³
+        if log:
+            ax.set_yscale('log')
+            ax.set_ylim(min(values) / 1.4, max(values) * 1.4)
+            # деления 1, 2, 5 в каждой декаде: в столбце одна-две декады
+            ax.yaxis.set_major_locator(LogLocator(base=10, subs=(1, 2, 5)))
+            ax.yaxis.set_minor_locator(NullLocator())
+            ax.yaxis.set_minor_formatter(NullFormatter())
+        ax.yaxis.set_major_formatter(FuncFormatter(number))
+        ax.set_title(f'{ALGOS[k]}, {equals("clusters", k)}', fontsize=8)
+        axes[-1, j].set_xlabel('$n$')
+    for i, p in enumerate(GNP_DENSITIES):
+        axes[i, 0].set_ylabel(equals('density', p))
+    fig.supylabel(TEXT[tables.LANG]['excess'], fontsize=8, x=0.01)
+    handles = [Line2D([], [], color=COLORS[i], linestyle=LINES[i], linewidth=1.2, label=equals('density', p))
+               for i, p in enumerate(GNP_DENSITIES)]
+    fig.legend(handles=handles, loc='lower center', ncol=len(handles), frameon=False, bbox_to_anchor=(0.5, 0),
+               handlelength=3, columnspacing=2)
+    fig.tight_layout(rect=(0, 0.05, 1, 1))
+    return fig
+
+
+def main():
+    tables.lang_from_args()
+    rows = aggregate(collect())
+    setup()
+    fig = plot(rows)
+    out = os.path.join(tables.article_dir('figures'), NAME)
+    os.makedirs(os.path.dirname(out), exist_ok=True)
+    fig.savefig(out)
     plt.close(fig)
-    print(OUT)
+    print(out)
 
 
 if __name__ == '__main__':

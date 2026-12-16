@@ -1,0 +1,197 @@
+\section{Lower bounds on the optimum}\label{sec:bounds}
+
+When the optimum is unknown, the cost $f$ of a solution is compared with a lower bound on the optimum: if
+$\OPT\ge L>0$, the cost exceeds the optimum by a factor of at most $f/L$. Since $\OPT$ is an integer, any lower bound
+may be rounded up. This section describes four lower bounds; their properties are summarized in
+Table~\ref{tab:boundlist}.
+
+\begin{table}[H]
+\centering\small
+\caption{Lower bounds on the optimum. $\Delta_G$ denotes the maximum vertex degree of $G$.}\label{tab:boundlist}
+\begin{tabular}{@{}lc>{\raggedright\arraybackslash}p{9cm}@{}}
+\toprule
+bound & depends on $k$ & computational cost \\
+\midrule
+vertex subset & yes & $O((n+m)\log n)$ \\
+$P_3$ packing & no & $O(m\Delta_G)$ \\
+LP+ & yes & an LP with $\binom n2$ variables; separating violated inequalities takes $O(n^{k+1})$ per iteration \\
+sign matrix & yes & tuning $z$ by the Burer--Monteiro method and the smallest eigenvalue of an $n\times n$ matrix \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{Bounds from the number of pairs within clusters}\label{sec:pairs}
+
+Suppose $s$ vertices are distributed among at most $k$ clusters, and let $s_1,\dots,s_k$ be the numbers of these
+vertices in the clusters; if there are fewer than $k$ clusters, the missing $s_i$ are zero. Exactly
+$\sum_{i=1}^k\binom{s_i}2$ pairs of these vertices lie within clusters. We denote the smallest possible number of such
+pairs by
+\[
+  B_k(s)=\min\Bigl\{\,\sum_{i=1}^k\binom{s_i}{2}\;:\;s_1+\dots+s_k=s,\ s_i\in\mathbb Z,\ s_i\ge0\Bigr\}.
+\]
+If the tuple contains numbers $a\ge b+2$, replacing $a$ and $b$ with $a-1$ and $b+1$ decreases the sum by $a-b-1>0$.
+Hence the minimum is attained when any two of the $s_i$ differ by at most one, and
+$B_k(s)=(k-r)\binom{\lfloor s/k\rfloor}2+r\binom{\lfloor s/k\rfloor+1}2$, where $r$ is the remainder of $s$ modulo
+$k$.
+
+\begin{proposition}[vertex subset bound]\label{pr:subset}
+For every $U\subseteq V$, $\OPT\ge B_k(|U|)-e(U)$.
+\end{proposition}
+\begin{proof}
+Let $M^*=M(V_1,\dots,V_k)$ and $u_i=|U\cap V_i|$. Then $\sum_i\binom{u_i}2\ge B_k(|U|)$ pairs of vertices of $U$ lie
+within clusters. At most $e(U)$ of them are adjacent in $G$; the remaining ones are non-adjacent in $G$ and adjacent
+in $M^*$, i.e., edited.
+\end{proof}
+
+Taking $U=V$ gives the edge-count bound
+\begin{equation}\label{eq:edges}
+  \OPT\ge B_k(n)-m.
+\end{equation}
+Let $\mathcal U$ be the family of sets obtained as follows: starting from $U=V$, repeatedly remove from $U$ a vertex
+of maximum degree in $G[U]$ until $U$ is empty. In the experiments, the vertex subset bound is the largest of the
+values $B_k(|U|)-e(U)$ over $U\in\mathcal U$. Since $V\in\mathcal U$, it is at least $B_k(n)-m$.
+
+\subsection{Packing induced \texorpdfstring{$P_3$}{P3}s}
+
+Vertices $a,b,c$ form an induced $P_3$ with center $b$ if $ab,bc\in E$ and $ac\notin E$. A collection of induced
+$P_3$s is a packing if no two of them share a vertex pair.
+
+\begin{proposition}[$P_3$ packing bound~\cite{BFG22}]\label{pr:p3}
+If $H$ is a packing of induced $P_3$s in $G$, then $\OPT\ge|H|$.
+\end{proposition}
+
+The bound was proved in~\cite{BFG22} for the problem without a bound on the number of clusters and therefore holds for
+$\CE$ as well. $P_3$ packings were also used in~\cite{BBK11,KKNZ21,Vel22}. We build the packing greedily: centers and
+their neighbors are scanned in increasing order of degree, and a $P_3$ is added to $H$ if none of its three pairs
+belongs to a $P_3$ already in $H$. Other bounds based on induced $P_3$s and stars are also known~\cite{BFG22}. On our
+test graphs they never exceeded the largest of the four bounds of this section, so we do not consider them here.
+
+\subsection{Linear relaxation}
+
+For each pair of distinct vertices $i,j$, introduce a variable $x_{ij}=x_{ji}$ equal to~0 if $i$ and $j$ are in the
+same cluster and to~1 otherwise. Problem $\CE$ can be written as the integer linear program (ILP)
+\begin{align}
+  &\sum_{ij\in E}x_{ij}+\sum_{ij\notin E}(1-x_{ij})\to\min,\label{eq:ilp-obj}\\
+  &x_{il}\le x_{ij}+x_{jl}\quad\text{for distinct }i,j,l\in V,\label{eq:tri}\\
+  &\sum_{1\le a<b\le k+1}x_{i_ai_b}\le\binom{k+1}{2}-1\quad\text{for distinct }i_1,\dots,i_{k+1}\in V,\label{eq:clique}\\
+  &x_{ij}\in\{0,1\}.\notag
+\end{align}
+Without inequalities~\eqref{eq:clique}, this is the model of~\cite{CGW05} for the problem without a bound on the
+number of clusters. Inequalities~\eqref{eq:clique} state that among any $k+1$ vertices, some two are in the same
+cluster. ILP models for cluster editing problems are discussed in~\cite{Mor25}. Replacing $x_{ij}\in\{0,1\}$ with
+$0\le x_{ij}\le1$ yields a linear program (LP) whose optimum $\OPTlp$ is at most $\OPT$.
+
+On sparse graphs, $\OPTlp$ can be smaller than $B_k(n)-m$. For example, for the empty graph on 6 vertices and $k=2$,
+setting $x_{ij}=2/3$ is feasible for the LP with objective value~5, whereas $B_2(6)-m=6$. Consider the inequality
+\begin{equation}\label{eq:subset}
+  \sum_{\{i,j\}\subseteq S,\;i\ne j}(1-x_{ij})\ge B_k(|S|),\qquad S\subseteq V.
+\end{equation}
+For a feasible ILP solution, its left-hand side is the number of pairs of vertices of $S$ that lie in the same
+cluster, so the inequality holds by the definition of $B_k$. Inequalities~\eqref{eq:subset} are the clique
+inequalities for partitioning a graph into at most $k$ parts~\cite{CR93}, and inequalities~\eqref{eq:clique} are
+their special case $|S|=k+1$. We call LP+ the program obtained by adding inequalities~\eqref{eq:subset} for all
+$S\in\mathcal U$ to the LP, and denote its optimum by $\OPTlpp$.
+
+\begin{proposition}[LP+ bound]\label{pr:lpplus}
+$\OPT\ge\lceil\OPTlpp\rceil$ and
+\[
+  \OPTlpp\ge\max\Bigl\{\OPTlp,\;\max_{U\in\mathcal U}\bigl(B_k(|U|)-e(U)\bigr)\Bigr\}.
+\]
+\end{proposition}
+\begin{proof}
+The inequality $\OPT\ge\OPTlpp$ holds because LP+ is a relaxation of the ILP. LP+ contains all the constraints of the
+LP, so $\OPTlpp\ge\OPTlp$. Let $x$ be a feasible solution of LP+, $y_{ij}=1-x_{ij}$, $U\in\mathcal U$, and let $E(U)$
+be the edge set of $G[U]$. All terms of the objective~\eqref{eq:ilp-obj} are nonnegative, so its value at $x$ is at
+least the sum of the terms over pairs of vertices of $U$:
+\[
+  \sum_{ij\in E(U)}(1-y_{ij})+\sum_{\substack{\{i,j\}\subseteq U\\ ij\notin E}}y_{ij}
+  =e(U)-2\sum_{ij\in E(U)}y_{ij}+\sum_{\substack{\{i,j\}\subseteq U\\ i\ne j}}y_{ij}\ge e(U)-2e(U)+B_k(|U|),
+\]
+because $y_{ij}\le1$ and, by~\eqref{eq:subset} with $S=U$, the sum of $y_{ij}$ over pairs of vertices of $U$ is at
+least $B_k(|U|)$.
+\end{proof}
+
+We solve LP+ with HiGHS~\cite{HH18}. Inequalities~\eqref{eq:tri}, \eqref{eq:clique}, and~\eqref{eq:subset} are added
+when the current LP solution violates them, and the computation stops when the LP solution violates none of them. For
+an LP of the form $\min c^\top x$ subject to $Ax\le b$, $0\le x\le1$, and any vector $\mu\le0$, we have $c^\top x\ge
+\mu^\top b+\sum_j\min\{0,(c-A^\top\mu)_j\}$. We compute the bound by this formula, with $\mu$ the dual variables of the
+solved LPs, so it remains a valid lower bound regardless of their accuracy.
+
+\subsection{Spectral bound}\label{sec:spectral}
+
+Assume that $V=\{1,\dots,n\}$. Let $A$ be the adjacency matrix of $G$, $I$ the $n\times n$ identity matrix, and
+$\mathbf 1$ the all-ones vector of length $n$. We denote the eigenvalues of a symmetric $n\times n$ matrix $X$ by
+$\lambda_1(X)\le\dots\le\lambda_n(X)$, and by $\operatorname{Diag}(z)$ the diagonal matrix with the entries of
+$z\in\mathbb R^n$ on its diagonal.
+
+Bound~\eqref{eq:edges} is obtained as if all $m$ edges of the graph lay within clusters. Let $\mathrm{cut}(M)$ denote
+the number of edges of $G$ whose endpoints lie in different clusters of a solution $M$. For $M=M(V_1,\dots,V_k)$ we
+have $\sum_ie(V_i)=m-\mathrm{cut}(M)$, and~\eqref{eq:rho} becomes
+\begin{equation}\label{eq:rho-cut}
+  \rho(G,M)=\sum_{i=1}^k\binom{|V_i|}2-m+2\,\mathrm{cut}(M).
+\end{equation}
+If $G$ is connected and $M$ has exactly $t$ nonempty clusters, then $\mathrm{cut}(M)\ge t-1$, and~\eqref{eq:rho-cut}
+implies
+\begin{equation}\label{eq:conn}
+  \OPT\ge\min_{1\le t\le k}\bigl(B_t(n)-m+2(t-1)\bigr).
+\end{equation}
+This bound exceeds~\eqref{eq:edges} by at most $2(k-1)$ and is not used in the experiments. The next bound accounts for
+edges between clusters on any graph. It is expressed in terms of the sign matrix $J=\mathbf 1\mathbf 1^\top-I-2A$.
+Suppose each vertex is assigned, independently of the others, to one of $k$ clusters chosen uniformly at random. Then
+an edge is edited with probability $1-1/k$, a non-adjacent pair with probability $1/k$, and the expected value of
+$\rho$ is
+\[
+  f_{\mathrm{rand}}=\Bigl(1-\frac1k\Bigr)m+\frac1k\Bigl(\binom n2-m\Bigr)=\frac1k\binom n2+\Bigl(1-\frac2k\Bigr)m.
+\]
+
+\begin{proposition}[sign matrix bound]\label{pr:sign}
+For every $z\in\mathbb R^n$,
+\[
+  \OPT\ge\Bigl\lceil f_{\mathrm{rand}}+\frac{k-1}{2k}\Bigl(n\,\lambda_1\bigl(J+\operatorname{Diag}(z)\bigr)
+  -\sum_{v=1}^nz_v\Bigr)\Bigr\rceil.
+\]
+\end{proposition}
+\begin{proof}
+Let $M=M(V_1,\dots,V_k)\in\Mk(V)$, and let $\chi_{uv}=1$ if $u$ and $v$ are in the same cluster (in particular,
+$\chi_{vv}=1$) and $\chi_{uv}=0$ otherwise. Set $Y=(k\chi-\mathbf 1\mathbf 1^\top)/(k-1)$, where $\chi$ is the matrix
+with entries $\chi_{uv}$. The entry $Y_{uv}$ equals 1 if $u$ and $v$ are in the same cluster and $-1/(k-1)$
+otherwise. Hence $Y$ is the Gram matrix of unit vectors pointing from the center of a regular simplex with $k$
+vertices to its vertices, where a graph vertex in cluster $V_i$ is mapped to the $i$th vertex of the
+simplex~\cite{FJ97}. Thus $Y$ is positive semidefinite and $Y_{vv}=1$.
+
+A pair $uv$ is edited if $uv\in E$ and $\chi_{uv}=0$, or if $uv\notin E$ and $\chi_{uv}=1$. For $u\ne v$ we have
+$\chi_{uv}=(1+(k-1)Y_{uv})/k$. Therefore
+\[
+  \rho(G,M)=\sum_{u<v}\bigl(A_{uv}+\chi_{uv}J_{uv}\bigr)=m+\sum_{u<v}J_{uv}\,\frac{1+(k-1)Y_{uv}}k
+  =f_{\mathrm{rand}}+\frac{k-1}{2k}\sum_{u,v}J_{uv}Y_{uv},
+\]
+where we used $\sum_{u<v}J_{uv}=\binom n2-2m$ and $J_{vv}=0$. Let $X=J+\operatorname{Diag}(z)$. Since $Y_{vv}=1$, we
+have $\sum_{u,v}J_{uv}Y_{uv}=\operatorname{tr}(JY)=\operatorname{tr}(XY)-\sum_vz_v$. The matrix $X-\lambda_1(X)I$ is
+positive semidefinite, and the trace of the product of two positive semidefinite matrices is nonnegative. Hence
+$\operatorname{tr}(XY)\ge\lambda_1(X)\operatorname{tr}Y=n\lambda_1(X)$. This holds for every solution $M$, in
+particular for an optimal one.
+\end{proof}
+
+Since $J$ has zero trace, $\lambda_1(J)\le0$ for $z=0$, and the bound does not exceed $f_{\mathrm{rand}}$.
+Proposition~\ref{pr:sign} is a known construction. Bounds based on an extreme eigenvalue of a graph matrix with a
+diagonal shift have been applied to the max-cut problem~\cite{MP90,DP93} and to the max-$k$-cut
+problem~\cite{vDS16}. As for max-cut~\cite{DP93,PR95}, the maximum over $z$ of
+$n\lambda_1(J+\operatorname{Diag}(z))-\sum_vz_v$ equals the minimum of $\operatorname{tr}(JY)$ over positive
+semidefinite matrices $Y$ with unit diagonal, i.e., the optimum of a semidefinite relaxation of $\CE$. The
+relaxation of~\cite{FJ97} for max-$k$-cut additionally includes the constraints $Y_{uv}\ge-1/(k-1)$, which hold
+automatically for $k=2$.
+
+The vector $z$ shifts the diagonal of $J$. In the experiments, it is obtained from an approximate solution of the
+problem of minimizing $\operatorname{tr}(JY)$ by the Burer--Monteiro method~\cite{BM03}: $Y=WW^\top$, where the rows
+$w_v$ of $W$ have unit length, and $z_v=-w_v^\top(JW)_v$, where $(JW)_v$ is row $v$ of $JW$. The bound is computed
+from the resulting $z$ and remains valid regardless of the accuracy of that solution. For partitioning a graph into
+$k$ parts, there is also the spectral cut bound of Donath and Hoffman~\cite{DH73,HMPR95}. The bound for $\CE$ derived
+from it exceeded the largest of the four bounds of this section by at most~1 on the graphs of
+Section~\ref{sec:setup}, so we do not consider it here. It was larger only on city\_roads\_l
+(Section~\ref{sec:real}) for $k=2$ and $k=3$; this graph is connected, and bound~\eqref{eq:conn} on it is at least the
+Donath--Hoffman bound.
+
+The smallest eigenvalue can be computed by a dense eigendecomposition in $O(n^3)$ time or by the Lanczos
+method~\cite{Lan50}. With a sparse adjacency matrix, one Lanczos iteration takes $O(n+m)$ operations because
+$Jx=(\mathbf 1^\top x)\mathbf 1-x-2Ax$, and one Burer--Monteiro iteration takes $O((n+m)h)$ operations, where $h$ is
+the number of columns of $W$. Measured running times are reported in Section~\ref{sec:exp-bounds}.

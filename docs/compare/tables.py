@@ -1,6 +1,8 @@
 # Сводит результаты docs/data/compare/*.jsonl в одну таблицу (docs/data/compare/summary.csv) и строит таблицы LaTeX
-# для статьи (docs/compare/article/tables/*.tex). Ни одно число статьи не набирается вручную.
-#   python docs/compare/tables.py
+# для статьи (docs/compare/article/tables/*.tex, с --lang en — для английской статьи docs/compare/article_en). Ни одно
+# число статьи не набирается вручную.
+#   python docs/compare/tables.py [--lang en]
+import argparse
 import csv
 import json
 import math
@@ -9,9 +11,8 @@ import sys
 
 from instances import (EXACT_MAX_N, GNP_DENSITIES, GNP_KS, LP_MAX_N, REAL_GROUPS, RESULTS, ROOT, SEEDS, gnp_name,
                        instances, planted_name)
-from run import PBILS_RUNS
+from run import PBILS_LIMIT, PBILS_RUNS
 
-TABLES = os.path.join(ROOT, 'docs', 'compare', 'article', 'tables')
 GNP_MAIN = (100, 200, 500, 1000, 2000, 5000, 10000)
 GNP_SMALL = (20, 30, 40)
 PREV_KEYS = ('edges', 'mis', 'subset', 'p3', 't_delta', 'weighted', 'stars', 'stars_k', 'lp', 'lp_plus')
@@ -54,6 +55,65 @@ def load(name):
         return []
     with open(path, encoding='utf-8') as fh:
         return [json.loads(line) for line in fh if line.strip()]
+
+
+# Повторные запуски (docs/compare/repeat.py, stats.py). В английской статье значение и время PBILS — средние по
+# REPEAT_RUNS запускам конфигурации статьи, время приближённых алгоритмов — среднее по REPEAT_APPROX повторам; русская
+# статья построена по прежним замерам. COMPARE_PARTIAL=1 допускает неполные данные (проверка по ходу кампании).
+REPEAT = {'ru': False, 'en': True}
+REPEAT_RUNS = 30
+REPEAT_APPROX = 10
+REPEAT_GPU = ('csw_cuda', 'a3_cuda', 'iin_cuda')
+REPEAT_CPU = {'csw': (2,), 'a2': (3,), 'a3': (3,), 'iin': (4,)}  # A3 на CPU — A2 и LS_3 из его ответа
+REPEAT_ACTIVE = False
+# Абляция (табл. tab:ablation): вариант, его имя в макросах и в таблице; ничьи по номеру вершины сравниваются только
+# при n ≤ SHUFFLE_MAX_N — на больших графах случайных ничьих нет и прогоны совпадают с прогонами статьи
+ABLATION = (('original', 'BR', '\\cite{BR26}'), ('t5', 'TFive', '$T=5$'), ('no_gww', 'NoGww', 'without step~3'),
+            ('index_ties', 'IndexTies', 'ties by index'))
+SHUFFLE_MAX_N = 32767
+ABLATION_MAX_REAL_N = 50405
+
+
+def mean(xs):
+    return sum(xs) / len(xs)
+
+
+def apply_repeat(rows):
+    import stats
+    partial = os.environ.get('COMPARE_PARTIAL') == '1'
+    runs, _ = stats.pbils_runs('ours')
+    assert set(runs) <= set(rows), set(runs) - set(rows)
+    missing = []
+    for key, r in rows.items():
+        rs = runs.get(key)
+        if 'pbils_f' not in r or rs is None or len(rs) < REPEAT_RUNS:
+            if 'pbils_f' in r:
+                missing.append(key + ('pbils',))
+            continue
+        assert len(rs) == REPEAT_RUNS, key
+        f, t = [x['f'] for x in rs], [x['seconds'] for x in rs]
+        r.update(pbils_f=mean(f), pbils_fmin=min(f), pbils_fmax=max(f), pbils_t=mean(t), pbils_tmax=max(t),
+                 pbils_times=t, pbils_iters=mean([x['iters'] for x in rs]), pbils_runs_f=f,
+                 pbils_runs_iters=[x['iters'] for x in rs])
+    timing = stats.approx_timing()
+    for key, r in rows.items():
+        algs = REPEAT_GPU + tuple(a for a, ks in REPEAT_CPU.items() if r['k'] in ks)
+        for alg in algs:
+            if r.get(alg + '_status') != 'ok':
+                continue
+            e = timing.get(key + (alg,))
+            if e is None or len(e['t']) < REPEAT_APPROX:
+                missing.append(key + (alg,))
+                continue
+            assert len(e['t']) == REPEAT_APPROX, (key, alg)
+            r[alg + '_t'], r[alg + '_times'] = e['t_mean'], list(e['t'])
+            if alg == 'a3_cuda':  # A2 на GPU — первая часть того же запуска
+                assert all(x['a2_f'] == r['a2_cuda_f'] for x in e['runs']), key
+                r.update(a2_cuda_t=mean([x['a2_seconds'] for x in e['runs']]),
+                         ls3_cuda_t=mean([x['ls_seconds'] for x in e['runs']]))
+    if missing:
+        assert partial, f'нет повторных запусков: {len(missing)}, например {missing[:5]}'
+        print(f'предупреждение: повторных запусков нет на {len(missing)} парах и алгоритмах', file=sys.stderr)
 
 
 def collect():
@@ -148,6 +208,10 @@ def collect():
             r = row(x['instance'], int(k))
             assert b['sign'] == r['spec0'], (x['instance'], k)
             r.update(spec=b['shift'], spec_t=x['seconds'], spec_method=x['method'])
+    global REPEAT_ACTIVE
+    REPEAT_ACTIVE = REPEAT[LANG]
+    if REPEAT_ACTIVE:
+        apply_repeat(rows)
     apply_limit_rule(rows)
     for r in rows.values():
         # L — лучшая из оценок LB_KEYS или OPT; lb_prev — лучшая из оценок PREV_KEYS (без спектральных) или OPT
@@ -274,6 +338,167 @@ def aggregate(rows):
     return agg
 
 
+# ---------- язык ----------
+
+# Язык статьи: каталог в docs/compare и перевод строки в файлах таблиц (None — как принято в ОС; английская статья —
+# копия проекта Overleaf, там LF)
+ARTICLES = {'ru': ('article', None), 'en': ('article_en', '\n')}
+LANG = 'ru'
+# Строки таблиц и макросов текста. Перечни list… — тройки: между элементами, между двумя, перед последним из трёх и
+# более (listing); в английском тексте все перечни — «A and B», «A, B, and C».
+EN_LIST = (', ', ' and ', ', and ')
+TEXT = {
+    'ru': {
+        'dec': '{,}', 'dec_plain': ',',  # десятичная запятая: в TeX и mathtext, в подписях делений осей
+        'times': ('раз', 'раза'),  # «в 5 раз», «в 2 раза», «в 1,5 раза» (times_word)
+        'list': (', ', ' и ', ' и '), 'list_and': (' и ', ' и ', ' и '), 'list_comma': (', ', ', ', ', '),
+        'except': ', кроме {}',
+        'at_k': '{name} при $k={k}$',
+        'graphs_head': 'граф & вершины и рёбра & $n$ & $m$ & источник',
+        'a1_better': ': на графе из {n} вершин, где разность равна {diff}',
+        'iin_by_p': ('при всех~$p$', 'в зависимости от~$p$'),  # граница N¹ₖ одна для всех p или зависит от p
+        'csw_slow': '{name}, где время CSW меньше на {pct}\\,\\%',
+        'road_all': 'всех {total} графах', 'road_some': '{fast} из {total} графов',
+        'road_a3': ', в том числе на {where} дорог и транспортных сетей; на этих графах и значение A3 меньше значения'
+                   ' PBILS',
+        'over_k': 'при $k={k}$ на {names}', 'over_k_join': ', а ',
+        'over_none': '; на этих парах CSW и A3 не получили решений',
+        'over_note': '; из них {algs} получил решение на {names}{tail}',
+        'over_all': ', и оно лучше решения PBILS', 'over_no': ', и оно хуже решения PBILS',
+        'over_some': ', и оно лучше решения PBILS только на {}',
+        'big_none': '{alg} не уложился{limit} ни на одном', 'big_few': '{alg} уложился{limit} только на {names}',
+        'big_many': '{alg} уложился{limit} на {count} из них',
+        'big_limit': (' в лимит', ''), 'big_join': ', ',  # «в лимит» — только в первой части
+        'sign_z': ', а с подобранным $z$ она не меньше оценки~\\eqref{eq:edges} на всех этих графах',
+        'gnp_where': '$G(100;{p})$ при $k={k}$',
+        'all_p': 'все',
+        'graphs': {
+            'karate': 'члены клуба карате, общение вне клуба',
+            'dolphins': 'афалины, частые совместные появления',
+            'polbooks': 'книги о политике США, совместные покупки',
+            'football': 'команды NCAA, игры сезона 2000~г.',
+            'sp_primary_school': 'ученики и учителя начальной школы, контакты',
+            'polblogs': 'политические блоги США, ссылки; наибольшая компонента',
+            'cora': 'статьи по машинному обучению, цитирование',
+            'citeseer': 'научные статьи, цитирование',
+            'twitch_ru': 'русскоязычные стримеры Twitch, взаимная подписка',
+            'runet_as': 'автономные системы российских организаций, связь по BGP',
+            'lastfm_asia': 'пользователи LastFM из Азии, взаимная подписка',
+            'gtfs_spb': 'остановки наземного транспорта С.-Петербурга, соседние в рейсе',
+            'osm_omsk': 'перекрёстки дорог Омска, участки дорог',
+            'tolokers': 'исполнители Толоки, общее задание',
+            'gtfs_moscow': 'остановки наземного транспорта Москвы, соседние в рейсе',
+            'pubmed': 'статьи PubMed о диабете, цитирование',
+            'osm_spb': 'перекрёстки дорог С.-Петербурга',
+            'osm_moscow': 'перекрёстки дорог Москвы',
+            'questions': 'пользователи Яндекс Кью, ответ на вопрос',
+            'artnet': 'пользователи Шедеврума, дружба',
+            'city_roads_m': 'участки дорог города (Яндекс Карты), переезд',
+            'city_roads_l': 'то же, другой город',
+            'city_reviews': 'авторы отзывов (Яндекс Карты), общие организации',
+            'ogbn_arxiv': 'статьи arXiv по информатике, цитирование',
+            'wiki_talk_ru': 'участники русской Википедии, страницы обсуждения; 2-ядро',
+            'osm_moscow_service': 'перекрёстки дорог Москвы со служебными проездами',
+            'ruwiki_clickstream': 'статьи русской Википедии, переходы; 3-ядро',
+        },
+    },
+    'en': {
+        'dec': '.', 'dec_plain': '.',
+        'times': ('times', 'times'),
+        'list': EN_LIST, 'list_and': EN_LIST, 'list_comma': EN_LIST,
+        'except': ' except {}',
+        'at_k': '{name} for $p={k}$',
+        'graphs_head': 'graph & vertices and edges & $n$ & $m$ & source',
+        'a1_better': ' (a {n}-vertex graph, where the difference is {diff})',
+        'iin_by_p': ('for every~$q$', 'depending on~$q$'),
+        'csw_slow': '{name}, where CSW is {pct}\\,\\% faster',
+        'road_all': 'all {total}', 'road_some': '{fast} of {total}',
+        'road_a3': ', including {where} road and transit graphs, where the cost of A3 is also lower than that of PBILS',
+        'over_k': '{names} for $p={k}$', 'over_k_join': ', and ',
+        'over_none': '. On these pairs, CSW and A3 produced no solutions',
+        'over_note': '. Of these, {algs} produced a solution on {names}{tail}',
+        'over_all': ', and it beats PBILS', 'over_no': ', and it is worse than that of PBILS',
+        'over_some': ', and it beats PBILS only on {}',
+        'big_none': '{alg}{limit} on none', 'big_few': '{alg}{limit} only on {names}',
+        'big_many': '{alg}{limit} on {count} of them',
+        'big_limit': (' finished within the limit', ''), 'big_join': ', and ',
+        'sign_z': ', whereas with a tuned $z$ it is at least the edge-count bound~\\eqref{eq:edges} on all of these'
+                  ' graphs',
+        'gnp_where': '$G(100,{p})$ with $p={k}$',
+        'all_p': 'all',
+        'count_word': ('no', 'one', 'two', 'three'), 'all_word': ('', '', 'both ', 'all '),
+        'exact_miss': ', and in {hit} of {runs} runs on the other {count}, {all}with $n={n}$; the cost of each'
+                      ' remaining run exceeds the optimum by~{excess}',
+        'time_ns': ', and on {names} the difference in time is not significant',
+        'graphs': {
+            'karate': 'karate club members, interaction outside the club',
+            'dolphins': 'bottlenose dolphins, frequent co-occurrence',
+            'polbooks': 'books on US politics, co-purchases',
+            'football': 'NCAA teams, games of the 2000 season',
+            'sp_primary_school': 'primary school pupils and teachers, contacts',
+            'polblogs': 'US political blogs, hyperlinks; largest component',
+            'cora': 'machine learning papers, citations',
+            'citeseer': 'scientific papers, citations',
+            'twitch_ru': 'Russian-speaking Twitch streamers, mutual follows',
+            'runet_as': 'autonomous systems of Russian organizations, BGP links',
+            'lastfm_asia': 'LastFM users from Asia, mutual follows',
+            'gtfs_spb': 'St.~Petersburg surface transit stops, consecutive on a trip',
+            'osm_omsk': 'Omsk road intersections, road segments',
+            'tolokers': 'Toloka workers, shared task',
+            'gtfs_moscow': 'Moscow surface transit stops, consecutive on a trip',
+            'pubmed': 'PubMed papers on diabetes, citations',
+            'osm_spb': 'St.~Petersburg road intersections',
+            'osm_moscow': 'Moscow road intersections',
+            'questions': 'Yandex Q users, answer to a question',
+            'artnet': 'Shedevrum users, friendship',
+            'city_roads_m': 'city road segments (Yandex Maps), transitions',
+            'city_roads_l': 'same, another city',
+            'city_reviews': 'review authors (Yandex Maps), common businesses',
+            'ogbn_arxiv': 'arXiv CS papers, citations',
+            'wiki_talk_ru': 'Russian Wikipedia users, talk pages; 2-core',
+            'osm_moscow_service': 'Moscow road intersections, including service roads',
+            'ruwiki_clickstream': 'Russian Wikipedia articles, clicks; 3-core',
+        },
+    },
+}
+
+
+def set_lang(lang):
+    global LANG
+    assert lang in ARTICLES, lang
+    LANG = lang
+
+
+def lang_from_args():
+    # ключ --lang en|ru (по умолчанию ru): язык статьи, для которой строятся таблицы и рисунки
+    parser = argparse.ArgumentParser()
+    parser.add_argument('--lang', choices=tuple(ARTICLES), default='ru')
+    set_lang(parser.parse_args().lang)
+
+
+def article_dir(sub):
+    # каталог статьи на текущем языке: tables или figures
+    return os.path.join(ROOT, 'docs', 'compare', ARTICLES[LANG][0], sub)
+
+
+def phrase(key):
+    return TEXT[LANG][key]
+
+
+def decimal(s, tex=True):
+    # десятичный разделитель языка вместо точки: tex — в TeX и mathtext, иначе в подписях делений осей matplotlib
+    return s.replace('.', phrase('dec' if tex else 'dec_plain'))
+
+
+def listing(items, style='list'):
+    # перечень через разделители тройки style из TEXT
+    sep, pair, last = phrase(style)
+    items = list(items)
+    if len(items) == 2:
+        return pair.join(items)
+    return sep.join(items[:-1]) + last + items[-1] if len(items) > 2 else ''.join(items)
+
+
 # ---------- формат ----------
 
 def num(x):
@@ -299,28 +524,29 @@ def sec(t, ceil=False, floor=False):
     if t is None:
         return '---'
     if t < 0.01:
-        return '$<$0{,}01'
+        return '$<$' + decimal('0.01')
     digits = 2 if t < 10 else 1 if t < 100 else 0
     if ceil:
         t = up(t, digits)
     if floor:
         t = -up(-t, digits)
-    return f'{t:.{digits}f}'.replace('.', '{,}')
+    return decimal(f'{t:.{digits}f}')
 
 
 def times_word(hi):
     # «в … раз» или «в … раза»: слово согласуется с верхним концом диапазона, записанным в тексте (дробное, с
-    # десятичной запятой {,}, — «раза»; \, — пробел между разрядами)
-    if '{,}' in hi:
-        return 'раза'
+    # десятичным разделителем, — «раза»; \, — пробел между разрядами); в английском тексте одно слово
+    one, few = phrase('times')
+    if phrase('dec') in hi:
+        return few
     x = int(hi.replace('\\,', ''))
-    return 'раза' if x % 10 in (2, 3, 4) and x % 100 not in (12, 13, 14) else 'раз'
+    return few if x % 10 in (2, 3, 4) and x % 100 not in (12, 13, 14) else one
 
 
 def ratio(a, b):
     if a is None or b is None or b == 0:
         return '---'
-    return f'{a / b:.3f}'.replace('.', '{,}')
+    return decimal(f'{a / b:.3f}')
 
 
 def run_time(r, tag):
@@ -337,7 +563,7 @@ def share(a, b, c):
     # (a − b)/c — разрыв между решением и оценкой в рёбрах графа
     if a is None or b is None or not c:
         return '---'
-    return f'{(a - b) / c:.3f}'.replace('.', '{,}')
+    return decimal(f'{(a - b) / c:.3f}')
 
 
 def cells(values):
@@ -349,13 +575,14 @@ def cells(values):
 
 
 def write(name, body):
-    os.makedirs(TABLES, exist_ok=True)
-    with open(os.path.join(TABLES, name + '.tex'), 'w', encoding='utf-8') as fh:
+    out_dir = article_dir('tables')
+    os.makedirs(out_dir, exist_ok=True)
+    with open(os.path.join(out_dir, name + '.tex'), 'w', encoding='utf-8', newline=ARTICLES[LANG][1]) as fh:
         fh.write(body)
 
 
 def pdec(p):
-    return f'{p}'.replace('.', '{,}')
+    return decimal(f'{p}')
 
 
 # ---------- таблицы ----------
@@ -405,7 +632,7 @@ def table_algorithms(rows, items, label, with_spectral=False, with_ratio=True):
             vals += approx_cells(r)
             vals += [num(r.get('pbils_f')), sec(r.get('pbils_t'))]
             if with_ratio:
-                vals += ['---' if r.get('pbils_ratio') is None else f"{r['pbils_ratio']:.3f}".replace('.', '{,}')]
+                vals += ['---' if r.get('pbils_ratio') is None else decimal(f"{r['pbils_ratio']:.3f}")]
             if with_spectral:
                 vals += [share(r.get('pbils_f'), r.get('lb'), r.get('m')), num(r.get('spectral_f'))]
             lines.append(cells(vals) + ' \\\\')
@@ -413,45 +640,44 @@ def table_algorithms(rows, items, label, with_spectral=False, with_ratio=True):
     write(label, '\n'.join(lines[:-1]) + '\n')
 
 
-# Подписи графов для табл. «Графы реальных систем»: что вершины и рёбра, ключи литературы (источник и хранилище).
-GRAPH_INFO = {
-    'karate': ('члены клуба карате, общение вне клуба', 'Zac77,Pei'),
-    'dolphins': ('афалины, частые совместные появления', 'Lus03,Pei'),
-    'polbooks': ('книги о политике США, совместные покупки', 'Kre,Pei'),
-    'football': ('команды NCAA, игры сезона 2000~г.', 'GN02,Pei'),
-    'sp_primary_school': ('ученики и учителя начальной школы, контакты', 'Ste11,Pei'),
-    'polblogs': ('политические блоги США, ссылки; наибольшая компонента', 'AG05,Pei'),
-    'cora': ('статьи по машинному обучению, цитирование', 'Sen08,Shc18'),
-    'citeseer': ('научные статьи, цитирование', 'Sen08,Shc18'),
-    'twitch_ru': ('русскоязычные стримеры Twitch, взаимная подписка', 'RAS21'),
-    'runet_as': ('автономные системы российских организаций, связь по BGP', 'CAIDA,Luc13'),
-    'lastfm_asia': ('пользователи LastFM из Азии, взаимная подписка', 'RS20'),
-    'gtfs_spb': ('остановки наземного транспорта С.-Петербурга, соседние в рейсе', 'GTFSspb'),
-    'osm_omsk': ('перекрёстки дорог Омска, участки дорог', 'OSM,Boe17'),
-    'tolokers': ('исполнители Толоки, общее задание', 'PKDBP23,LPU23'),
-    'gtfs_moscow': ('остановки наземного транспорта Москвы, соседние в рейсе', 'GTFSmsk'),
-    'pubmed': ('статьи PubMed о диабете, цитирование', 'Nam12,Shc18'),
-    'osm_spb': ('перекрёстки дорог С.-Петербурга', 'OSM,Boe17'),
-    'osm_moscow': ('перекрёстки дорог Москвы', 'OSM,Boe17'),
-    'questions': ('пользователи Яндекс Кью, ответ на вопрос', 'PKDBP23'),
-    'artnet': ('пользователи Шедеврума, дружба', 'BPP25'),
-    'city_roads_m': ('участки дорог города (Яндекс Карты), переезд', 'BPP25'),
-    'city_roads_l': ('то же, другой город', 'BPP25'),
-    'city_reviews': ('авторы отзывов (Яндекс Карты), общие организации', 'BPP25'),
-    'ogbn_arxiv': ('статьи arXiv по информатике, цитирование', 'Hu20,Pei'),
-    'wiki_talk_ru': ('участники русской Википедии, страницы обсуждения; 2-ядро', 'SK16,Pei'),
-    'osm_moscow_service': ('перекрёстки дорог Москвы со служебными проездами', 'OSM,Boe17'),
-    'ruwiki_clickstream': ('статьи русской Википедии, переходы; 3-ядро', 'WMF'),
+# Ключи литературы для табл. «Графы реальных систем» (источник и хранилище); что вершины и рёбра — TEXT[…]['graphs'].
+GRAPH_CITES = {
+    'karate': 'Zac77,Pei',
+    'dolphins': 'Lus03,Pei',
+    'polbooks': 'Kre,Pei',
+    'football': 'GN02,Pei',
+    'sp_primary_school': 'Ste11,Pei',
+    'polblogs': 'AG05,Pei',
+    'cora': 'Sen08,Shc18',
+    'citeseer': 'Sen08,Shc18',
+    'twitch_ru': 'RAS21',
+    'runet_as': 'CAIDA,Luc13',
+    'lastfm_asia': 'RS20',
+    'gtfs_spb': 'GTFSspb',
+    'osm_omsk': 'OSM,Boe17',
+    'tolokers': 'PKDBP23,LPU23',
+    'gtfs_moscow': 'GTFSmsk',
+    'pubmed': 'Nam12,Shc18',
+    'osm_spb': 'OSM,Boe17',
+    'osm_moscow': 'OSM,Boe17',
+    'questions': 'PKDBP23',
+    'artnet': 'BPP25',
+    'city_roads_m': 'BPP25',
+    'city_roads_l': 'BPP25',
+    'city_reviews': 'BPP25',
+    'ogbn_arxiv': 'Hu20,Pei',
+    'wiki_talk_ru': 'SK16,Pei',
+    'osm_moscow_service': 'OSM,Boe17',
+    'ruwiki_clickstream': 'WMF',
 }
 
 
 def table_graphs(rows):
-    lines = ['\\begin{tabular}{l p{7.2cm} rr l}', '\\toprule',
-             'граф & вершины и рёбра & $n$ & $m$ & источник \\\\', '\\midrule']
+    lines = ['\\begin{tabular}{l p{7.2cm} rr l}', '\\toprule', phrase('graphs_head') + ' \\\\', '\\midrule']
     for group, (names, _) in REAL_GROUPS.items():
         for name in names:
             r = rows.get((name, 2), {})
-            text, cites = GRAPH_INFO[name]
+            text, cites = phrase('graphs')[name], GRAPH_CITES[name]
             lines.append(f'{name.replace("_", chr(92) + "_")} & {text} & {num(r.get("n"))} & {num(r.get("m"))} & '
                          f'\\cite{{{cites}}} \\\\')
         lines.append('\\addlinespace')
@@ -460,11 +686,11 @@ def table_graphs(rows):
 
 
 def fmt_ratio(x, ceil=False):
-    return f'{up(x, 2) if ceil else x:.2f}'.replace('.', '{,}')
+    return decimal(f'{up(x, 2) if ceil else x:.2f}')
 
 
 def dec3(x):
-    return f'{x:.3f}'.replace('.', '{,}')
+    return decimal(f'{x:.3f}')
 
 
 def b2(n):
@@ -502,18 +728,18 @@ def check_connectivity_bound(rows):
 
 def times_lo(x):
     # нижний конец диапазона «в … раз»: вниз, целое от 10, иначе один знак
-    return f'{math.floor(x):.0f}' if x >= 10 else f'{-up(-x, 1):.1f}'.replace('.', '{,}')
+    return f'{math.floor(x):.0f}' if x >= 10 else decimal(f'{-up(-x, 1):.1f}')
 
 
 def times_hi(x):
     # верхний конец диапазона «в … раз»: вверх
-    return f'{math.ceil(x):.0f}' if x >= 10 else f'{up(x, 1):.1f}'.replace('.', '{,}')
+    return f'{math.ceil(x):.0f}' if x >= 10 else decimal(f'{up(x, 1):.1f}')
 
 
 def times_span(out, word, values):
     out[word + 'Min'] = times_lo(min(values)) if values else '---'
     out[word + 'Max'] = times_hi(max(values)) if values else '---'
-    out[word + 'Times'] = times_word(out[word + 'Max']) if values else 'раз'
+    out[word + 'Times'] = times_word(out[word + 'Max']) if values else phrase('times')[0]
 
 
 def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
@@ -522,12 +748,12 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     def span(values, digits, word):
         # диапазон в тексте округляется наружу: нижний конец вниз, верхний вверх, digits знаков после запятой
         def fmt(x):
-            return f'{x:.{digits}f}'.replace('.', '{,}')
+            return decimal(f'{x:.{digits}f}')
         out[word + 'Min'] = fmt(-up(-min(values), digits)) if values else '---'
         out[word + 'Max'] = fmt(up(max(values), digits)) if values else '---'
 
     def one(x):
-        return f'{x:.1f}'.replace('.', '{,}')
+        return decimal(f'{x:.1f}')
 
     def whole(x):
         return num(x)
@@ -561,12 +787,14 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     # графы, где CSW не медленнее PBILS: текст называет их и на сколько процентов время CSW меньше («на …», вниз)
     close = [r for r in real if r['k'] == 2 and r['n'] >= 1000 and r.get('csw_cuda_status') == 'ok'
              and r['csw_cuda_t'] <= r['pbils_t']]
+    # заключение «на графах реальных систем он почти всегда быстрее CSW»: исключений не больше одного
+    assert len(close) <= 1, [r['instance'] for r in close]
 
     def less(r):
         x = 100 * (1 - r['csw_cuda_t'] / r['pbils_t'])
-        return str(math.floor(x)) if x >= 1 else f'{math.floor(10 * x) / 10:.1f}'.replace('.', '{,}')
-    out['CswSlowRunsNote'] = (', кроме ' + ', '.join(f'{name(r)}, где время CSW меньше на {less(r)}\\,\\%'
-                                                      for r in close)) if close else ''
+        return str(math.floor(x)) if x >= 1 else decimal(f'{math.floor(10 * x) / 10:.1f}')
+    out['CswSlowRunsNote'] = phrase('except').format(listing(
+        (phrase('csw_slow').format(name=name(r), pct=less(r)) for r in close), 'list_comma')) if close else ''
     times_span(out, 'CswPbilsReal', [r['csw_cuda_t'] / r['pbils_t'] for r in real if r['k'] == 2
                                      and r.get('csw_cuda_t') and r['n'] >= 33227])
     # G(n, p) от 5000 вершин: во сколько раз CSW (k = 2) и A3 (k = 3) дольше PBILS; на графах из 1000 и 2000 вершин —
@@ -586,9 +814,8 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     # графы дорог при k = 3: на скольких A3 быстрее PBILS (значение A3 там меньше, check_experiment_claims)
     ra3 = [r for r in a3t if r in roads]
     fast = sum(r['a3_cuda_t'] < r['pbils_t'] for r in ra3)
-    where = f'всех {len(ra3)} графах' if fast == len(ra3) else f'{fast} из {len(ra3)} графов'
-    out['RoadAThreeNote'] = (f', в том числе на {where} дорог и транспортных сетей; на этих графах и значение A3'
-                             ' меньше значения PBILS') if fast else ''
+    where = phrase('road_all' if fast == len(ra3) else 'road_some').format(fast=fast, total=len(ra3))
+    out['RoadAThreeNote'] = phrase('road_a3').format(where=where) if fast else ''
     # пример графа дорог при k = 2: на сколько значения спектрального деления, CSW и PBILS больше L; разность лучшего
     # из запусков PBILS и спектрального деления — нижняя граница того, на сколько каждое решение PBILS хуже оптимального
     ex = next(r for r in roads if r['instance'] == 'osm_spb' and r['k'] == 2)
@@ -599,9 +826,6 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
     assert all(round(x / ex['lb'], 3) == 1 for x in (ex['spectral_f'], ex['csw_cuda_f'], ex['pbils_f']))
     # пары, где хотя бы один учтённый запуск PBILS длился дольше лимита приближённых алгоритмов 600 с, и алгоритмы,
     # получившие там решение
-    def and_list(items):
-        return items[0] if len(items) == 1 else ', '.join(items[:-1]) + ' и ' + items[-1]
-
     over = [r for r in real if r.get('pbils_tmax') and r['pbils_tmax'] > 600]
     out['PbilsOverCount'] = len(over)
     # перечень по k: «при k = 3 на …, а при k = 2 на …», сначала k с большим числом графов
@@ -610,30 +834,28 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
         by_k.setdefault(r['k'], []).append(name(r))
     groups = sorted(by_k.items(), key=lambda kv: (-len(kv[1]), kv[0]))
     assert len(groups) <= 2, groups
-    out['PbilsOverList'] = ', а '.join(f'при $k={k}$ на ' + and_list(v) for k, v in groups)
+    out['PbilsOverList'] = phrase('over_k_join').join(phrase('over_k').format(k=k, names=listing(v)) for k, v in groups)
     ls_over = [r for r in over if r['k'] in APX_LS and r.get(APX[r['k']] + '_f') is not None]
     if not ls_over:
-        out['PbilsOverNote'] = '; на этих парах CSW и A3 не получили решений'
+        out['PbilsOverNote'] = phrase('over_none')
     else:
         # там, где и PBILS дольше 600 с, и CSW или A3 уложился в лимит: на каких графах его значение меньше
         better = [r for r in ls_over if r[APX[r['k']] + '_f'] < r['pbils_f']]
-        names = ' и '.join(sorted({words[r['k']] for r in ls_over}))
+        algs = listing(sorted({words[r['k']] for r in ls_over}), 'list_and')
         one_k = len({r['k'] for r in ls_over}) == 1
-        listed = and_list([name(r) if one_k else f"{name(r)} при $k={r['k']}$" for r in ls_over])
-        tail = (', и оно лучше решения PBILS' if len(better) == len(ls_over) else
-                ', и оно хуже решения PBILS' if not better else
-                ', и оно лучше решения PBILS только на ' + ' и '.join(name(r) for r in better))
-        out['PbilsOverNote'] = f'; из них {names} получил решение на {listed}{tail}'
+        listed = listing([name(r) if one_k else phrase('at_k').format(name=name(r), k=r['k']) for r in ls_over])
+        tail = (phrase('over_all') if len(better) == len(ls_over) else phrase('over_no') if not better else
+                phrase('over_some').format(listing((name(r) for r in better), 'list_and')))
+        out['PbilsOverNote'] = phrase('over_note').format(algs=algs, names=listed, tail=tail)
     # графы от 148 801 вершины: где CSW (k = 2) и A3 (k = 3) уложились в лимит
     big = [r for r in real if r['n'] >= 148801]
     done = {alg: sorted({name(r) for r in big if r.get(alg + '_status') == 'ok'}) for alg in ('csw_cuda', 'a3_cuda')}
     parts = []
-    for i, (alg, title) in enumerate((('csw_cuda', 'CSW'), ('a3_cuda', 'A3'))):
-        in_limit = ' в лимит' if i == 0 else ''  # «в лимит» — только в первой части
-        parts.append(f'{title} не уложился{in_limit} ни на одном' if not done[alg] else
-                     f'{title} уложился{in_limit} только на ' + ' и '.join(done[alg]) if len(done[alg]) < 3 else
-                     f'{title} уложился{in_limit} на {len(done[alg])} из них')
-    out['RealBigApproxNote'] = ', '.join(parts)
+    for (alg, title), limit in zip((('csw_cuda', 'CSW'), ('a3_cuda', 'A3')), phrase('big_limit')):
+        key = 'big_none' if not done[alg] else 'big_few' if len(done[alg]) < 3 else 'big_many'
+        parts.append(phrase(key).format(alg=title, limit=limit, names=listing(done[alg], 'list_and'),
+                                        count=len(done[alg])))
+    out['RealBigApproxNote'] = phrase('big_join').join(parts)
     # Пары внутри кластеров против рёбер: B_k(n)/m по всем парам (G, k) от 2708 вершин, концы наружу;
     # спектральное деление против CSW и доля рёбер между его частями
     pe = [b_k(r['n'], r['k']) / r['m'] for r in real if r['n'] >= 2708]
@@ -695,7 +917,7 @@ def write_numbers_spectral(rows, out, gnp, real, dec3):
         return (r['n'] * (r['n'] - 1) // 2 + (r['k'] - 2) * r['m']) / r['k']
 
     def two(x):
-        return f'{x:.2f}'.replace('.', '{,}')
+        return decimal(f'{x:.2f}')
 
     gain = [(fbar(r) - r['pbils_f']) / (fbar(r) - r['lb']) for r in gnp
             if r['n'] >= 1000 and r.get('pbils_f') and r.get('lb') is not None and fbar(r) > r['lb']]
@@ -708,11 +930,10 @@ def write_numbers_spectral(rows, out, gnp, real, dec3):
     below = [(r['edges'] - r['spec0']) / r['m'] for r in big]
     assert min(below) > 0, 'оценка утв. pr:sign при z = 0 не меньше оценки через число рёбер на графе от 2708 вершин'
     out['SignRealBelowEdgesMin'] = two(-up(-min(below), 2))
-    out['SignRealBelowEdgesMax'] = f'{up(max(below), 1):.1f}'.replace('.', '{,}')
+    out['SignRealBelowEdgesMax'] = decimal(f'{up(max(below), 1):.1f}')
     under = sorted({r['instance'] for r in big if r['spec'] < r['edges']})
-    tail = '' if not under else ', кроме ' + ' и '.join(name.replace('_', '\\_') for name in under)
-    out['RealSignBelowEdgesNote'] = (', а с подобранным $z$ она не меньше оценки~\\eqref{eq:edges} на всех этих графах'
-                                     + tail)
+    tail = phrase('except').format(listing((name.replace('_', '\\_') for name in under), 'list_and')) if under else ''
+    out['RealSignBelowEdgesNote'] = phrase('sign_z') + tail
     # G(n, p) от 1000 вершин: во сколько раз среднее значение случайного разбиения больше значения PBILS («не более
     # чем в … раза», поэтому вверх)
     out['RandRatioMax'] = dec3(up(max(fbar(r) / r['pbils_f'] for r in gnp if r['n'] >= 1000), 3))
@@ -731,9 +952,9 @@ def write_numbers_spectral(rows, out, gnp, real, dec3):
     assert chol and inertia and max(chol) < min(inertia), (max(chol), min(inertia))
     out['CertCholMaxN'] = num(max(chol))
     shift_gain = [100 * (r['spec'] - r['spec0']) / r['pbils_f'] for r in gnp if r['n'] >= 1000]
-    out['GnpShiftGainMax'] = f'{up(max(shift_gain), 2):.2f}'.replace('.', '{,}')
+    out['GnpShiftGainMax'] = decimal(f'{up(max(shift_gain), 2):.2f}')
     roads = [r for r in real if r['instance'].startswith(('osm_', 'gtfs_', 'city_roads'))]
-    out['RoadLbEdgesMax'] = f'{up(max((r["lb"] - r["edges"]) / r["m"] for r in roads), 4):.4f}'.replace('.', '{,}')
+    out['RoadLbEdgesMax'] = decimal(f'{up(max((r["lb"] - r["edges"]) / r["m"] for r in roads), 4):.4f}')
 
     # Утверждения текста, которые названы перечислением графов и k: проверка, что данные их не опровергают.
     def pairs(sel):
@@ -775,9 +996,9 @@ def write_numbers_bounds_fig(rows, out):
     assert slowest['n'] == 100, 'текст: наибольшее время ЛП+ — при n = 100'
     out['TimeLpPlusMax'] = sec(slowest['lp_plus_t'], ceil=True)
     # подпись рис. bounds_gnp: упаковка цепей вычислена на всех G(n, p) (часть — bounds_free.jsonl); там, где OPT
-    # известен, среднее значение PBILS равно OPT
+    # известен, среднее значение PBILS при k = BOUNDS_FIG_K равно OPT
     assert all(r.get('p3') is not None for r in gnp), [r['instance'] for r in gnp if r.get('p3') is None]
-    assert all(r['pbils_f'] == r['opt'] for r in gnp if r.get('opt') is not None)
+    assert all(r['pbils_f'] == r['opt'] for r in gnp if r.get('opt') is not None and r['k'] == BOUNDS_FIG_K)
 
 
 def write_numbers_bounds_text(rows, agg, out):
@@ -793,7 +1014,7 @@ def write_numbers_bounds_text(rows, agg, out):
         return sorted((r['instance'], r['k']) for r in sel)
 
     def two(x):
-        return f'{x:.2f}'.replace('.', '{,}')
+        return decimal(f'{x:.2f}')
 
     gnp = [r for r in rows.values() if r['family'].startswith('gnp')]
     # G(n, p) до 40 вершин (табл. tab:exact): наибольшая из пяти оценок — ЛП+ или матрица знаков; ЛП+ наибольшая на
@@ -818,7 +1039,8 @@ def write_numbers_bounds_text(rows, agg, out):
     out['GnpHundredSignBest'] = len(hundred) - len(lp_best)
     assert len(lp_best) == 1, 'текст: при n = 100 матрица знаков наибольшая на всех парах, кроме одной'
     # текст: «на одном из … графов G(100; p) при k = …» — исключение один граф, а не набор параметров
-    out['GnpHundredLpBestWhere'] = (f"$G(100;{pdec(lp_best[0]['p'])})$ при $k={lp_best[0]['k']}$" if lp_best else '---')
+    out['GnpHundredLpBestWhere'] = (phrase('gnp_where').format(p=pdec(lp_best[0]['p']), k=lp_best[0]['k']) if lp_best
+                                    else '---')
     # среднее по графам набора отношение f/L для PBILS на G(n, p) от 100 вершин убывает с ростом n и растёт с ростом k;
     # наибольшее значение при n = 10 000 — по каждому графу
     for p in GNP_DENSITIES:
@@ -866,8 +1088,9 @@ def write_numbers_bounds_text(rows, agg, out):
     by_graph = {}
     for name, k in pairs(other):
         by_graph.setdefault(name, []).append(k)
-    out['RealSpecOtherList'] = '(' + ', '.join(
-        f'{name.replace("_", chr(92) + "_")} при $k={",".join(map(str, ks))}$' for name, ks in by_graph.items()) + ')'
+    others = [phrase('at_k').format(name=name.replace('_', '\\_'), k=','.join(map(str, ks)))
+              for name, ks in by_graph.items()]
+    out['RealSpecOtherList'] = '(' + listing(others, 'list_comma') + ')'
     big = [r for r in real if r['n'] >= 2708]
     out['RealLbEdgesMax'] = dec3(up(max((r['lb'] - r['edges']) / r['m'] for r in big), 3))
 
@@ -897,6 +1120,189 @@ def check_experiment_claims(rows):
     check_connectivity_bound(rows)
 
 
+def write_numbers_stats(rows, out, gnp, real, roads):
+    # Значимость и интервалы по 30 запускам PBILS и 10 повторам приближённых алгоритмов (только английская статья).
+    # Значение: знаково-ранговый критерий Уилкоксона 30 разностей с поправкой Холма по парам утверждения; время:
+    # 95-процентный бутстреп-интервал отношения средних времён не содержит 1.
+    import numpy as np
+    import stats
+
+    def sig(sel, key):
+        # (на скольких парах значение алгоритма значимо меньше среднего PBILS, на скольких значимо больше)
+        adj = stats.holm([stats.wilcoxon_p(r['pbils_runs_f'], r[key]) for r in sel]) if sel else []
+        lower = sum(a < stats.ALPHA and r[key] < r['pbils_f'] for r, a in zip(sel, adj))
+        higher = sum(a < stats.ALPHA and r[key] > r['pbils_f'] for r, a in zip(sel, adj))
+        return lower, higher
+
+    for fam, word_f in (('gnp', 'Gnp'), ('real', 'Real')):
+        for k, word_k in ((2, 'Two'), (3, 'Three')):
+            ls = APX[k]
+            sel = [r for r in rows.values() if r['family'].startswith(fam) and r['k'] == k and r.get(ls + '_f')
+                   and r.get('pbils_f') and (fam == 'real' or r['n'] >= 100)]
+            lower, higher = sig(sel, ls + '_f')
+            out[f'{word_f}Ls{word_k}BetterSig'], out[f'{word_f}Ls{word_k}WorseSig'] = lower, higher
+            if fam == 'gnp' and k == 3:
+                assert higher == len(sel), 'текст: A3 значимо хуже PBILS на всех G(n, q)'
+    # текст: на каждом G(n, q), где CSW лучше среднего PBILS, хотя бы один запуск PBILS не хуже CSW
+    assert out['GnpLsTwoBetterAll'] == 0
+    # всё, что текст утверждает без оговорок о значимости, значимо на каждой паре: N¹ₖ (k ≥ 4) хуже PBILS на G(n, q) и
+    # на реальных графах; на графах дорог спектральное деление, CSW и A3 лучше PBILS
+    for sel, key in (([r for r in gnp if r['k'] >= 4 and r.get('iin_cuda_f')], 'iin_cuda_f'),
+                     ([r for r in real if r['k'] >= 4 and r.get('iin_cuda_f')], 'iin_cuda_f')):
+        assert sig(sel, key)[1] == len(sel), key
+    for sel, key in (([r for r in roads if r['k'] == 2 and r.get('spectral_f') is not None], 'spectral_f'),
+                     ([r for r in roads if r['k'] == 2 and r.get('csw_cuda_f')], 'csw_cuda_f'),
+                     ([r for r in roads if r['k'] == 3 and r.get('a3_cuda_f')], 'a3_cuda_f')):
+        assert sel and sig(sel, key)[0] == len(sel), key
+    spec = [r for r in real if r['k'] == 2 and r.get('spectral_f') is not None and r.get('pbils_f')]
+    out['SpectralBetterSig'], out['SpectralWorseSig'] = sig(spec, 'spectral_f')
+
+    def tci(r, alg):
+        # отношение среднего времени алгоритма к среднему времени PBILS с интервалом
+        return stats.ratio_ci(r[alg + '_times'], r['pbils_times'], stats.gen('time', r['instance'], r['k'], alg))
+    # утверждения о времени: на G(n, q) от 5000 вершин PBILS быстрее CSW и A3, на реальных графах от 1000 вершин —
+    # быстрее CSW; интервал отношения нигде не содержит 1
+    for r in gnp:
+        if r['k'] in APX_LS and r['n'] >= 5000 and r.get(APX[r['k']] + '_times'):
+            assert tci(r, APX[r['k']])[1] > 1, r['instance']
+    for r in real:
+        if r['k'] == 2 and r['n'] >= 1000 and r.get('csw_cuda_status') == 'ok':
+            assert tci(r, 'csw_cuda')[1] > 1, r['instance']
+    # A3 против PBILS на реальных графах от 2708 вершин: где разность времён незначима, текст называет графы
+    a3t = [r for r in real if r['k'] == 3 and r.get('a3_cuda_times') and r.get('pbils_t') and r['n'] >= 2708]
+    ns = [r for r in a3t if tci(r, 'a3_cuda')[1] <= 1 <= tci(r, 'a3_cuda')[2]]
+    out['RealAThreeTimeNsNote'] = (phrase('time_ns').format(names=listing(
+        [r['instance'].replace('_', chr(92) + '_') for r in ns], 'list_and')) if ns else '')
+    # наибольшее отклонение конца 95-процентного интервала от среднего в процентах среднего (интервалы бутстрепа
+    # несимметричны, поэтому берётся дальний конец): значение PBILS — на всех парах; время PBILS и приближённых
+    # алгоритмов — на парах со средним временем не меньше 0,1 с; отношения времён на рис. fig:time
+    def dev(v, key):
+        return 100 * max(v[key + '_mean'] - v[key + '_lo'], v[key + '_hi'] - v[key + '_mean']) / v[key + '_mean']
+    summ = stats.pbils_summary()
+    half = [dev(v, 'f') for v in summ.values()]
+    out['PbilsCostHalfMax'] = decimal(f'{up(max(half), 2):.2f}')
+    half_t = [dev(v, 't') for v in summ.values() if v['t_mean'] >= 0.1]
+    out['PbilsTimeHalfMax'] = str(math.ceil(max(half_t)))
+    apx = stats.approx_timing()
+    half_a = [dev(v, 't') for v in apx.values() if v['t_mean'] >= 0.1]
+    out['ApxTimeHalfMax'] = str(math.ceil(max(half_a)))
+    # полосы рис. fig:time: при n ≥ 200 и отдельно при n = 100, где время PBILS порядка миллисекунды
+    bands = time_ratio_bands(rows)
+    half_fig = {n: 100 * max(max(v - lo, hi - v) / v for (v, lo, hi, m) in bands.values() if (m == 100) == (n == 100))
+                for n in (100, 200)}
+    out['TimeFigHalfMax'] = str(math.ceil(half_fig[200]))
+    out['TimeFigHalfMaxHundred'] = str(math.ceil(half_fig[100]))
+    assert half_fig[100] > half_fig[200]
+
+
+def time_ratio_bands(rows):
+    # (имя набора параметров G(n, q), k) → (отношение среднего по графам набора времени приближённого алгоритма к
+    # среднему времени PBILS, концы 95-процентного бутстреп-интервала, n): точки и полосы рис. fig:time. Повторы
+    # перевыбираются внутри каждого графа, графы фиксированы.
+    import numpy as np
+    import stats
+    groups = {}
+    for r in rows.values():
+        if r['family'].startswith('gnp') and r['n'] >= 100:
+            groups.setdefault((config_name(r), r['k']), []).append(r)
+    out = {}
+    for (name, k), rs in groups.items():
+        alg = APX[k]
+        if len(rs) != len(SEEDS) or not all(r.get(alg + '_times') and r.get('pbils_times') for r in rs):
+            continue
+        rng = stats.gen('fig_time', name, k)
+        num_b = np.mean([stats.boot_means(r[alg + '_times'], rng) for r in rs], axis=0)
+        den_b = np.mean([stats.boot_means(r['pbils_times'], rng) for r in rs], axis=0)
+        point = mean([mean(r[alg + '_times']) for r in rs]) / mean([mean(r['pbils_times']) for r in rs])
+        out[(name, k)] = (point,) + stats.interval(num_b / den_b) + (rs[0]['n'],)
+    return out
+
+
+def write_ablation(rows, out):
+    # Табл. tab:ablation и макросы Abl…: конфигурация статьи против каждого варианта по парам (граф, p) набора
+    # абляции. Значимо — критерий Манна — Уитни отвергает равенство на уровне 0,05 с поправкой Холма по парам, вошедшим
+    # в сравнение варианта; разность — медиана по парам (вариант − статья)/статья в %, положительная — статья лучше;
+    # время — среднее геометрическое по парам отношений средних времён (вариант/статья). COMPARE_PARTIAL=1 — черновик
+    # до конца кампании: вариант без данных пропускается, его макросы — «??».
+    from scipy import stats as st
+    import stats
+    partial = os.environ.get('COMPARE_PARTIAL') == '1'
+    res = stats.ablation()
+    blocks, summary = [], {}
+    # набор абляции — как в campaign.sh: G(n, q) с n ≥ 1000 и реальные графы до ABLATION_MAX_REAL_N вершин
+    expected = {key for key, r in rows.items() if 'pbils_f' in r and (
+        r['family'].startswith('gnp') and r['n'] >= 1000 or r['family'] == 'real' and r['n'] <= ABLATION_MAX_REAL_N)}
+    for config, word, label in ABLATION:
+        sel = res.get(config, [])
+        if not partial:
+            assert {(r['instance'], r['k']) for r in sel} == expected, (config, len(sel), len(expected))
+            assert all(r['runs'] == REPEAT_RUNS for r in sel), config
+        for r in sel:
+            r['n'] = rows[(r['instance'], r['k'])]['n']
+        if config == 'index_ties':
+            big = [r for r in sel if r['n'] > SHUFFLE_MAX_N]
+            assert all(r['identical'] for r in big), [r['instance'] for r in big if not r['identical']]
+            out['AblIndexTiesIdentical'] = len(big) if big or not partial else '??'
+            sel = [r for r in sel if r['n'] <= SHUFFLE_MAX_N]
+        if not sel:
+            assert partial, config
+            out.update({f'Abl{word}{x}': '??' for x in ('Pairs', 'Better', 'Worse', 'Median', 'TimeGeo', 'IterGeo',
+                                                         'IterTimeGeo')})
+            continue
+        for r, adj in zip(sel, stats.holm([r['p'] for r in sel])):  # поправка Холма по парам, вошедшим в сравнение
+            r['p_holm'] = adj
+        ks = sorted({r['k'] for r in sel})
+        lines = []
+
+        def geo(values):
+            return math.exp(mean([math.log(x) for x in values]))
+        for k in ks + [None]:
+            part = [r for r in sel if k is None or r['k'] == k]
+            better = sum(r['p_holm'] < stats.ALPHA and r['d'] > 0 for r in part)
+            worse = sum(r['p_holm'] < stats.ALPHA and r['d'] < 0 for r in part)
+            ds = sorted(r['d'] for r in part)
+            med = ds[len(ds) // 2] if len(ds) % 2 else mean(ds[len(ds) // 2 - 1:len(ds) // 2 + 1])
+            t_geo, it_geo = geo([r['t_ratio'] for r in part]), geo([r['it_ratio'] for r in part])
+            lines.append(cells([label if k == ks[0] else '', str(k) if k else phrase('all_p'), str(len(part)),
+                                str(better), str(worse), decimal(f'{med + 0.0:.4f}').replace('-0.0000', '0.0000')
+                                .replace('-', '$-$'),
+                                decimal(f'{it_geo:.2f}'), decimal(f'{t_geo:.2f}')]) + ' \\\\')
+            if k is None:
+                # время на итерацию: среднее геометрическое по парам отношения времён, делённого на отношение итераций
+                out.update({f'Abl{word}Pairs': len(part), f'Abl{word}Better': better, f'Abl{word}Worse': worse,
+                            f'Abl{word}Median': decimal(f'{med:.3f}'), f'Abl{word}TimeGeo': decimal(f'{t_geo:.2f}'),
+                            f'Abl{word}IterGeo': decimal(f'{it_geo:.2f}'),
+                            f'Abl{word}IterTimeGeo': decimal(f'{geo([r["t_ratio"] / r["it_ratio"] for r in part]):.2f}')})
+                # на скольких парах среднее значение статьи меньше (больше), чем у варианта, и критерий знаков по парам
+                lower, higher = sum(r['d'] > 0 for r in part), sum(r['d'] < 0 for r in part)
+                sign_p = st.binomtest(lower, lower + higher, 0.5).pvalue
+                out.update({f'Abl{word}Lower': lower, f'Abl{word}Higher': higher})
+                # выводы текста п. sec:ablation: [BR26] и вариант без шага 3 — статья значимо лучше на большинстве пар и
+                # нигде не хуже; T = 5 и ничьи по номеру — по отдельности значимы лишь немногие пары, но среднее
+                # значение статьи меньше на большинстве пар (критерий знаков p < 10⁻⁶); варианты делают меньше итераций
+                if config in ('original', 'no_gww'):
+                    assert worse == 0 and 2 * better > len(part), (config, better, worse, len(part))
+                else:
+                    assert better + worse < 0.05 * len(part) and lower > 2 * higher and sign_p < 1e-6,                         (config, better, worse, lower, higher, sign_p)
+                assert it_geo < 1, (config, it_geo)
+                summary[config] = {'better': better, 'worse': worse, 'it': it_geo, 'time': t_geo,
+                                   'per_it': geo([r['t_ratio'] / r['it_ratio'] for r in part]),
+                                   'better_k2': sum(r['p_holm'] < stats.ALPHA and r['d'] > 0 for r in part
+                                                    if r['k'] == 2)}
+        blocks.append('\n'.join(lines))
+    write('ablation', '\n\\midrule\n'.join(blocks) + '\n')
+    if len(summary) == len(ABLATION):
+        # слова текста п. sec:ablation: шаг 3 влияет сильнее всего и почти только при p ≥ 3; время итерации без него
+        # то же, число итераций меньше; с ничьими по номеру итераций почти столько же, итерация короче; T = 2 не меняет
+        # ни числа итераций, ни времени; при T = 5 значимых пар нет, при ничьих по номеру они есть в обе стороны
+        g, t5, ties = summary['no_gww'], summary['t5'], summary['index_ties']
+        assert t5['better'] == t5['worse'] == 0 and ties['better'] > 0 and ties['worse'] > 0, (t5, ties)
+        assert g['better'] > max(t5['better'], ties['better']) and g['better_k2'] <= 0.05 * g['better'], g
+        assert 0.97 <= g['per_it'] <= 1.05 and g['it'] < 0.95, g
+        assert ties['it'] >= 0.95 and ties['per_it'] <= 0.95, ties
+        assert all(0.95 <= t5[x] <= 1.05 for x in ('it', 'time')), t5
+
+
 def write_numbers(rows, agg):
     # Числа, которые текст статьи берёт из данных: \newcommand{\Имя}{значение}. Диапазоны и счёт графов — по каждому
     # графу (rows), зависимость от n и k — по средним по графам набора параметров (agg).
@@ -907,7 +1313,27 @@ def write_numbers(rows, agg):
     out['ExactKnown'] = len(known)
     # малые графы: PBILS нашёл OPT в каждом запуске (среднее по запускам равно OPT); из приближённых алгоритмов OPT
     # находили CSW и A3 (на скольких парах из скольких), N¹ₖ при k ≥ 4 — ни разу; наибольшее отношение значения к OPT
-    assert all(r.get('pbils_f') == r['opt'] for r in known)
+    if REPEAT_ACTIVE:
+        # по 30 запусков: на скольких парах OPT найден во всех запусках; остальные пары текст называет отдельно (одна
+        # фраза: по одному промаху на паре, все такие пары с одним n, промах больше OPT на одно и то же число)
+        miss = [r for r in known if any(x != r['opt'] for x in r['pbils_runs_f'])]
+        out['ExactPbilsAllPairs'] = len(known) - len(miss)
+        out['ExactPbilsRuns'] = num_text(sum(len(r['pbils_runs_f']) for r in known))
+        out['ExactPbilsHitRuns'] = num_text(sum(x == r['opt'] for r in known for x in r['pbils_runs_f']))
+        if miss:
+            hits = {sum(x == r['opt'] for x in r['pbils_runs_f']) for r in miss}
+            excess = {x - r['opt'] for r in miss for x in r['pbils_runs_f'] if x != r['opt']}
+            sizes = {r['n'] for r in miss}
+            assert len(hits) == len(excess) == len(sizes) == 1 and hits == {REPEAT_RUNS - 1}, (hits, excess, sizes)
+            assert len(miss) <= 3 and len(known) - len(miss) > len(miss)
+            out['ExactPbilsMissNote'] = phrase('exact_miss').format(
+                count=phrase('count_word')[len(miss)], all=phrase('all_word')[len(miss)], hit=hits.pop(),
+                runs=REPEAT_RUNS, n=sizes.pop(),
+                excess=excess.pop())
+        else:
+            out['ExactPbilsMissNote'] = ''
+    else:
+        assert all(r.get('pbils_f') == r['opt'] for r in known)
     for alg, word, ks in (('csw', 'Csw', (2,)), ('a3', 'AThree', (3,)), ('iin_cuda', 'Iin', (4, 5))):
         sel = [r for r in known if r['k'] in ks and r.get(alg + '_f') is not None]
         out[f'Exact{word}Pairs'] = len(sel)
@@ -923,8 +1349,9 @@ def write_numbers(rows, agg):
     out['AOneAThreePairs'] = len(both)
     out['AOneBetterPairs'] = len(a1_better)
     assert len(a1_better) <= 1, [r['instance'] for r in a1_better]
-    out['AOneBetterNote'] = (f": на графе из {a1_better[0]['n']} вершин, где разность равна "
-                             f"{a1_better[0]['a3_f'] - a1_better[0]['a1_f']}" if a1_better else '')
+    out['AOneBetterNote'] = (phrase('a1_better').format(n=a1_better[0]['n'],
+                                                        diff=a1_better[0]['a3_f'] - a1_better[0]['a1_f'])
+                             if a1_better else '')
     gnp = [r for r in rows.values() if r['family'].startswith('gnp') and r['n'] >= 100]
 
     def excess(sel, key):
@@ -957,7 +1384,7 @@ def write_numbers(rows, agg):
         out[f'MaxN{word}'] = f'${lo}$' if lo == hi else f'${lo}$--${hi}$'
     # текст п. sec:gnp: граница N¹ₖ одна для всех p или зависит от p
     same = '--' not in out['MaxNIinFour'] and '--' not in out['MaxNIinFive']
-    out['MaxNIinByP'] = 'при всех~$p$' if same else 'в зависимости от~$p$'
+    out['MaxNIinByP'] = phrase('iin_by_p')[0 if same else 1]
     # самый долгий учтённый запуск PBILS на G(n, p)
     out['PbilsMaxTimeGnp'] = sec(max((r['pbils_tmax'] for r in gnp if r.get('pbils_tmax')), default=None), ceil=True)
     real = [r for r in rows.values() if r['family'] == 'real']
@@ -970,13 +1397,23 @@ def write_numbers(rows, agg):
     out['RealGapEdgesMin'] = dec3(-up(-min(gap), 3)) if gap else '---'
     out['RealGapEdgesMax'] = dec3(up(max(gap), 3)) if gap else '---'
     ratio_big = [r['pbils_f'] / r['lb'] for r in real if r.get('pbils_f') and r.get('lb') and r['n'] >= 2708]
-    out['RealRatioMax'] = f'{up(max(ratio_big), 3):.3f}'.replace('.', '{,}') if ratio_big else '---'
+    out['RealRatioMax'] = decimal(f'{up(max(ratio_big), 3):.3f}') if ratio_big else '---'
     spec = [r for r in real if r['k'] == 2 and r.get('spectral_f') is not None and r.get('pbils_f')]
     out['SpectralPairs'] = len(spec)
     out['SpectralBetter'] = sum(r['spectral_f'] < r['pbils_f'] for r in spec)
     # самый долгий учтённый запуск PBILS на графах реальных систем; текст: по лимиту 3600 с ни один не остановлен
-    longest = max((r['pbils_tmax'] for r in real if r.get('pbils_tmax')), default=None)
-    assert longest is None or longest < 3600
+    if REPEAT_ACTIVE:
+        # по 30 запусков: лимит остановил часть запусков на одной паре — текст называет её и сколько запусков, а время
+        # даёт по остальным парам
+        stopped = [r for r in real if r.get('pbils_times') and max(r['pbils_times']) >= PBILS_LIMIT]
+        assert len(stopped) == 1, [(r['instance'], r['k']) for r in stopped]
+        h = stopped[0]
+        out.update(PbilsLimitGraph=h['instance'].replace('_', chr(92) + '_'), PbilsLimitP=h['k'],
+                   PbilsLimitRuns=sum(t >= PBILS_LIMIT for t in h['pbils_times']))
+        longest = max(r['pbils_tmax'] for r in real if r.get('pbils_tmax') and r is not h)
+    else:
+        longest = max((r['pbils_tmax'] for r in real if r.get('pbils_tmax')), default=None)
+    assert longest is None or longest < PBILS_LIMIT
     out['PbilsMaxTimeReal'] = sec(longest, ceil=True)
     # Алгоритм с локальным поиском (CSW при k = 2, A3 при k = 3) против PBILS: число графов, где он лучше, и разность
     # (f − f_PBILS)/f_PBILS в процентах; на G(n, p) — графы от 100 вершин.
@@ -984,7 +1421,7 @@ def write_numbers(rows, agg):
         # концы диапазонов разностей округляются наружу: текст даёт их и как границы («не более чем на …»)
         digits = 3 if abs(x) < 0.1 else 2
         x = up(x, digits) if ceil else -up(-x, digits) if floor else x
-        return f'{x:.{digits}f}'.replace('.', '{,}').replace('-', '$-$')
+        return decimal(f'{x:.{digits}f}').replace('-', '$-$')
 
     for fam, word_f in (('gnp', 'Gnp'), ('real', 'Real')):
         for k, word_k in ((2, 'Two'), (3, 'Three')):
@@ -1019,12 +1456,13 @@ def write_numbers(rows, agg):
     # слова заключения без чисел: «почти всегда», «большинство», «лишь на небольших графах», «большая часть выигрыша»
     assert out['RealSpecBestPairs'] >= 0.85 * out['RealBigPairs']
     assert 2 * out['RealAThreeFaster'] > out['RealAThreeTimePairs']
-    assert float(out['GainShareMin'].replace('{,}', '.')) > 0.5
+    assert float(out['GainShareMin'].replace(phrase('dec'), '.')) > 0.5
     iin5 = [r['n'] for r in rows.values() if r['k'] == 5 and r.get('iin_cuda_status') == 'ok']
     assert max(iin5) <= 1222, 'заключение: N¹₅ уложился в лимит лишь на небольших графах'
     assert out['GnpLsTwoBetter'] > 0
-    # «на графах реальных систем он почти всегда быстрее CSW»: исключений не больше одного
-    assert out['CswSlowRunsNote'].count('где время CSW') <= 1
+    if REPEAT_ACTIVE:
+        write_numbers_stats(rows, out, gnp, real, roads)
+        write_ablation(rows, out)
     lines = [f'\\newcommand{{\\{name}}}{{{value}}}' for name, value in out.items()]
     write('numbers', '\n'.join(lines) + '\n')
     return out
@@ -1033,6 +1471,7 @@ def write_numbers(rows, agg):
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     sys.stderr.reconfigure(encoding='utf-8')
+    lang_from_args()
     rows = collect()
     for r in rows.values():
         comb = [r.get(key) for key in BOUND_KEYS[:8] if r.get(key) is not None]
@@ -1057,7 +1496,7 @@ def main():
     real_small = [(name, name.replace('_', '\\_')) for name in REAL_GROUPS['small'][0] if (name, 2) in agg]
     table_bounds(agg, real_small, 'bounds_real')
     numbers = write_numbers(rows, agg)
-    print(f'строк в сводке: {len(rows)}; таблицы — {TABLES}')
+    print(f'строк в сводке: {len(rows)}; таблицы — {article_dir("tables")}')
     print(numbers)
 
 

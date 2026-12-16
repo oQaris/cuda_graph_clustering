@@ -1,0 +1,3 @@
+# байты файлов сверяются с Overleaf по article_en_overleaf.sha256: концы строк не преобразовывать
+article_en/** -text
+article_en_pristine/** -text

@@ -1,0 +1,111 @@
+\section{Introduction}
+
+In Cluster Editing with at most $k$ clusters, the vertices of a graph must be partitioned into disjoint groups called
+clusters, and the number of clusters may not exceed a given number~$k$. The objective is to minimize the number of edges
+between different clusters plus the number of non-adjacent vertex pairs within clusters. Equivalently, one must turn
+the graph, by adding and deleting as few edges as possible, into a graph whose every connected component is complete
+and whose number of components is at most~$k$.
+
+Without the bound on the number of clusters, this is the classical Cluster Editing problem~\cite{SST04}, also known as
+Correlation Clustering~\cite{BBC04}, Min-Disagree~\cite{GG06}, and the graph approximation problem~\cite{AIKT06}.
+In~\cite{BBC04}, every pair of objects is labeled as similar or dissimilar; joining similar pairs by edges yields
+the problem above with no bound on the number of clusters. The variant with a bounded number of clusters was studied
+in~\cite{BBC04,GG06,IIN11,IIM19}. Such problems arise in document clustering~\cite{BBC04}, computational
+biology~\cite{SST04,BSY99}, clustering of high-dimensional data~\cite{KKZ09}, and image processing~\cite{WL93}.
+
+A bound on the number of clusters is needed when this number is dictated by the application~\cite{GG06}.
+Approximation by graphs with a fixed number of components was considered as one formalization of aggregating large
+systems of interrelated objects~\cite{IF82}. The problem with at most two clusters is related to the study of signed
+graphs in social psychology and has applications in statistical mechanics and in the analysis of biological
+networks~\cite{CSW08}. Partitioning a signed graph into a preselected number of coalitions has been applied to the
+network of cooperation and opposition among members of the US House of Representatives~\cite{AN21}. Nevertheless,
+the bounded variant has received less attention than the unbounded one: algorithms for the unbounded problem do not
+carry over directly to the case of $k$ clusters, and before~\cite{GG06} the only known result for it was a
+3-approximation algorithm for $k=2$~\cite{BBC04}.
+
+In 1986, K\v{r}iv\'{a}nek and Mor\'{a}vek proved that the problem without a bound on the number of clusters is
+NP-hard~\cite{KM86}. In 2004, its NP-hardness was also established by Bansal, Blum, and Chawla~\cite{BBC04} and,
+independently, by Shamir, Sharan, and Tsur~\cite{SST04}. The latter paper also proved that the problem with exactly
+$k$ clusters is NP-hard for every fixed $k\ge2$. Giotis and Guruswami obtained the same result for the problem with
+at most $k$ clusters~\cite{GG06}. Ageev, Il'ev, Kononov, and Talevnin showed that the problems with exactly two and
+with at most two clusters are NP-hard even on graphs in which every vertex has degree~3~\cite{AIKT06}.
+
+A polynomial-time algorithm is called an $\alpha$-approximation algorithm, and $\alpha$ is its approximation ratio,
+if on every input the cost of the solution it finds (for a randomized algorithm, the expected cost) is at most
+$\alpha$ times the optimal cost. Algorithms with a proven approximation ratio are called approximation algorithms.
+A polynomial-time approximation scheme is a family of such algorithms whose approximation ratios are arbitrarily
+close to~1.
+
+For the problem without a bound on the number of clusters, \cite{CGW05} gave a 4-approximation algorithm that rounds
+a solution of the standard linear relaxation of the problem (Section~\ref{sec:bounds}) and proved that the problem is
+APX-hard. The ratio was improved to 2.5 in~\cite{ACN08} and to 2.06 in~\cite{CMSY15}. Since the integrality gap of
+the standard linear relaxation can be arbitrarily close to~2, the ratios $1.994+\varepsilon$~\cite{CLN22},
+1.73~\cite{CLLN23}, and 1.485~\cite{CCLLNV24} were obtained with stronger relaxations related to the
+Sherali--Adams hierarchy. The standard relaxation has a number of constraints cubic in the number of vertices, which
+motivates combinatorial algorithms that do not solve linear relaxations. The randomized combinatorial algorithm
+Pivot~\cite{ACN08} is a 3-approximation, and its variant Modified-Pivot~\cite{BCCGM25} achieves a ratio of 2.997.
+
+For the problem with at most $k$ clusters and fixed~$k$, Giotis and Guruswami designed a randomized polynomial-time
+approximation scheme~\cite{GG06}. In a model where the algorithm may ask whether two vertices belong to the same
+cluster of an optimal solution, \cite{ABJ18} obtained algorithms with the same approximation ratios and shorter
+running times. For $k=2$, Coleman, Saunderson, and Wirth applied local search to every solution considered by the
+algorithm of~\cite{BBC04} and obtained the 2-approximation algorithm CSW~\cite{CSW08}. For $k=3$, Il'ev, Il'eva, and
+Morshinin proposed the 6-approximation algorithms A1 and A2, together with algorithm A3, which applies local search
+to the solution of A2~\cite{IIM19}. For every fixed~$k$, Il'ev, Il'eva, and Navrotskaya proposed the
+$3^{k-1}$-approximation algorithm $\Nik$~\cite{IIN11}.
+
+The problem can also be tackled by heuristics, that is, algorithms without a proven approximation ratio. Genetic
+algorithms~\cite{Hol92,GH88,MG95} have been applied to clustering~\cite{CHW99,Ges05} and to correlation
+clustering~\cite{Zha08,ARKM14}. Memetic algorithms~\cite{MC18,Ike25} improve the solutions of a population by local
+search; a memetic algorithm for clustering graphs whose edges are labeled with plus and minus signs was proposed
+in~\cite{HFS25}. Iterated local search~\cite{LMS03} alternates descent to a local optimum with a random perturbation of
+the solution found. Population-based local search schemes were studied in~\cite{VAL98,APR12,SGTK22}, and local search
+for correlation clustering was used in~\cite{CSW08,CK23}. Morshinin~\cite{Mor} proposed the population-based iterated
+local search algorithm PBILS for the problem with at most $k$ clusters for small $k$. For $k=2$ and $k=3$, PBILS found
+an optimal solution on every graph with a few dozen vertices for which the optimum could be computed~\cite{Mor}.
+
+Large graphs are of particular practical interest: correlation clustering is applied to graphs with millions of
+vertices and billions of edges~\cite{Pan15,Shi21}, and local search is slow on such graphs because it is
+inherently sequential~\cite{CK23}. Iterated local search for correlation clustering was ported to the GPU
+in~\cite{LDFF17}. The GPU implementation of PBILS~\cite{BR26} handles graphs with hundreds of thousands of vertices.
+On such graphs the optimum is unknown, and PBILS has no proven approximation ratio. The quality of a solution can be
+judged against a lower bound on the optimum, that is, a number not exceeding the optimal cost. PBILS solutions can
+also be compared with those of approximation algorithms.
+
+The goal of this paper is to assess how close PBILS solutions are to optimal ones when the optimum is unknown, and to
+compare PBILS with approximation algorithms. We address three questions.
+\begin{enumerate}[label=Q\arabic*.,leftmargin=*,itemsep=0pt,parsep=0pt,topsep=3pt]
+\item How far is the cost of a PBILS solution from the optimum?
+\item Which lower bounds make it possible to check this, and how expensive are they to compute?
+\item How does PBILS compare with approximation algorithms in solution cost and running time?
+\end{enumerate}
+
+To answer these questions, we use three kinds of graphs: random graphs $G(n,p)$ and noisy cluster graphs, with
+\Graphs{} graphs for each parameter setting, and real-world graphs, including graphs from Yandex
+services~\cite{PKDBP23,BPP25}. A noisy cluster graph is obtained from a cluster graph by randomly flipping vertex
+pairs~\cite{BSY99,MS10,JH05}; the clusters of the original graph are called the planted partition.
+
+Our main contributions are as follows.
+\begin{itemize}[leftmargin=*,itemsep=2pt,parsep=0pt,topsep=3pt]
+\item A comparison of four lower bounds on the optimum in terms of value and computation time (Q2): the vertex subset
+bound, the bound from packings of induced $P_3$s~\cite{BFG22}, the linear relaxation LP+ with clique
+inequalities~\cite{CR93} for the sets used by the first bound, and the spectral bound based on the sign matrix with a
+diagonal shift, which is the dual bound of a semidefinite relaxation~\cite{FJ97,DP93}. The spectral bound was computed
+and certified on graphs with up to $282\,480$ vertices.
+\item Certificates of optimality for PBILS solutions obtained from the lower bounds: on noisy cluster graphs with
+1000 and 5000 vertices and two clusters, on four small real-world graphs for $k=2$, and on one of them also for
+$k=3$. On the same kind of noisy cluster graphs with three and five clusters, the optimum is bracketed from above by
+the cost of the planted partition and from below by the lower bounds (Q1).
+\item A comparison of PBILS, in solution cost and running time, with the best approximation algorithm for each $k$:
+CSW for $k=2$, A3 for $k=3$, and $\Nik$ for $k\ge4$. To compare running times on the same hardware, we implemented
+CSW, A3, and $\Nik$ on the GPU. On real-world graphs with $k=2$, solutions are also compared with spectral
+bisection~\cite{Fie73} (Q3).
+\end{itemize}
+
+Section~\ref{sec:problem} states the problem. Section~\ref{sec:bounds} describes the lower bounds and the cost of
+computing them. Section~\ref{sec:algorithms} describes the approximation algorithms and PBILS. In
+Section~\ref{sec:experiment}, we first compare the PBILS cost with the optimum on small graphs
+(Section~\ref{sec:exact}, Q1), then compare the lower bounds (Section~\ref{sec:exp-bounds}, Q2), and in
+Sections~\ref{sec:planted}--\ref{sec:real} compare PBILS with the lower bounds and with approximation algorithms on
+noisy cluster graphs, random graphs, and real-world graphs (Q1, Q3). The conclusion answers questions Q1--Q3.
+Complete result tables are given in the appendix.

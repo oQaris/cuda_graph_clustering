@@ -1,0 +1,77 @@
+\documentclass[11pt,a4paper]{article}
+\usepackage{cmap}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage[english]{babel}
+\usepackage{amsmath,amssymb,amsthm,mathtools}
+\usepackage[margin=2.2cm]{geometry}
+\usepackage{booktabs,longtable,array,multirow}
+\usepackage{enumitem}
+\usepackage{graphicx}
+\usepackage[labelsep=period]{caption}  % ``Figure 1.'', ``Table 1.''
+\usepackage{tikz}  % Fig. 1
+\usetikzlibrary{babel,fit,backgrounds,shapes.misc}
+\usepackage[hidelinks]{hyperref}
+
+% theorems from other papers: the source follows the number without parentheses, ``Theorem 2 [6, Theorem 3].''
+\newtheoremstyle{cited}{\topsep}{\topsep}{\itshape}{}{\bfseries}{.}{ }{\thmname{#1}\thmnumber{ #2}\thmnote{ \mdseries#3}}
+\theoremstyle{cited}
+\newtheorem{theorem}{Theorem}
+\theoremstyle{plain}
+\newtheorem{lemma}{Lemma}
+\newtheorem{proposition}{Proposition}
+\newtheorem{corollary}{Corollary}
+\theoremstyle{definition}
+\newtheorem{remark}{Remark}
+
+\newcommand{\CE}{\mathrm{CE}_{\le p}}
+\newcommand{\Mk}{\mathcal{M}_{\le p}}
+\newcommand{\OPT}{\mathrm{OPT}}
+\newcommand{\Nik}{\mathrm{N}^1_p}
+\newcommand{\OPTlp}{\OPT_{\mathrm{LP}}}
+\newcommand{\OPTlpp}{\OPT_{\mathrm{LP+}}}
+% algorithm layout as in [IIM19]: title, input, output, numbered steps (algsteps environment)
+\newcounter{algo}
+% an algorithm is never split across pages: the whole body is in a minipage
+\newenvironment{algo}[1]{\par\medskip\noindent\begin{minipage}{\linewidth}\refstepcounter{algo}%
+  \rule{\linewidth}{0.6pt}\par\noindent\textbf{Algorithm~\thealgo.} #1\par\vspace{-3pt}\noindent
+  \rule{\linewidth}{0.4pt}\par\setlength{\parskip}{1pt}}{\par\vspace{-2pt}\noindent\rule{\linewidth}{0.6pt}%
+  \end{minipage}\par\medskip}
+\newcommand{\algin}[1]{\noindent\textit{Input:} #1\par}
+\newcommand{\algout}[1]{\noindent\textit{Output:} #1\par}
+\newenvironment{algsteps}{\begin{enumerate}[label=\arabic*:,leftmargin=2.2em,nosep]}{\end{enumerate}}
+% table bodies are read with the primitive \input: the LaTeX \input inside tabular breaks \bottomrule
+\makeatletter\newcommand{\tabin}[1]{\@@input #1 }\makeatother
+\input{tables/numbers}  % numbers from the data, docs/compare/tables.py
+\input{tables/numbers_planted}  % noisy cluster graphs, docs/compare/tables_planted.py
+% Figures and tables of the main text stay exactly where they are in the source (between paragraphs, [H] from the
+% float package) and never split a sentence; appendix tables float on pages of their own.
+\usepackage{float}
+\renewcommand{\topfraction}{0.85}\renewcommand{\bottomfraction}{0.6}\renewcommand{\textfraction}{0.1}
+% graph names with underscores do not hyphenate: let lines with them stretch instead of sticking out
+\setlength{\emergencystretch}{1.5em}
+
+\title{Lower Bounds and a GPU-Accelerated Metaheuristic for the $p$-Cluster Editing Problem}
+\author{S.\,A.~Romanov, A.\,V.~Morshinin, P.\,A.~Borisovsky\\[2pt]
+\small Omsk Department of the Sobolev Institute of Mathematics SB RAS}
+\date{}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+\input{sections/abstract}
+\end{abstract}
+
+\input{sections/intro}
+\input{sections/problem}
+\input{sections/bounds}
+\input{sections/algorithms}
+\input{sections/experiment}
+\input{sections/conclusion}
+\input{sections/appendix}
+\clearpage
+
+\input{sections/references}
+
+\end{document}

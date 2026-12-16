@@ -1,9 +1,9 @@
 # Таблица приложения tables/planted.tex и числа текста tables/numbers_planted.tex (макросы \Planted…) для зашумлённых
 # кластерных графов: строки из tables.collect, f_pl из docs/data/compare/planted.jsonl. Числа текста — по каждому
-# графу, строки таблицы — средние по графам набора параметров (c, q, n), как tables.aggregate.
-#   python docs/compare/tables_planted.py
+# графу, строки таблицы — средние по графам набора параметров (c, q, n), как tables.aggregate. Язык статьи и каталог
+# таблиц — как в tables.py (--lang).
+#   python docs/compare/tables_planted.py [--lang en]
 import math
-import os
 import sys
 
 import instances
@@ -14,6 +14,9 @@ FIG_N = 1000  # n на рис. planted (docs/compare/plot_planted.py)
 C_WORDS = {2: 'Two', 3: 'Three', 5: 'Five'}  # c в именах макросов
 N_WORDS = {1000: 'Thousand', 5000: 'FiveThousand'}
 ALGO_WORDS = (('csw_cuda', 'Csw'), ('a3_cuda', 'AThree'), ('iin_cuda', 'Iin'))
+# «нашёл оптимум во всех 25 случаях» или «в 18 из 25 случаев» (opt_text)
+TEXT = {'ru': {'opt_all': 'во всех {total} случаях', 'opt_some': 'в {found} из {total} случаев'},
+        'en': {'opt_all': 'in all {total} cases', 'opt_some': 'in {found} of {total} cases'}}
 
 
 def algorithms(c):
@@ -73,7 +76,7 @@ def check(sel):
 # ---------- формат ----------
 
 def dec(x, digits):
-    return f'{x:.{digits}f}'.replace('.', '{,}')
+    return tables.decimal(f'{x:.{digits}f}')
 
 
 def down(x, digits):
@@ -209,8 +212,7 @@ def numbers(sel):
     # Приближённые алгоритмы: на графах с n ≥ BIG_N против f_pl, на малых против OPT; время и во сколько раз дольше
     # PBILS (PBILS, CSW и A3 на графическом процессоре)
     def opt_text(found, total):
-        # «нашёл оптимум во всех 25 случаях» или «в 18 из 25 случаев»
-        return f'во всех {total} случаях' if found == total else f'в {found} из {total} случаев'
+        return TEXT[tables.LANG]['opt_all' if found == total else 'opt_some'].format(found=found, total=total)
 
     out['_thousand'] = [r['pbils_t'] for r in pb if r['n'] == 1000]  # PBILS при всех c
     for alg, word in ALGO_WORDS:
@@ -249,8 +251,9 @@ def numbers(sel):
     return out
 
 
-def write_planted(rows, out_dir=tables.TABLES):
-    # rows — результат tables.collect(); пишет planted.tex и numbers_planted.tex в out_dir и возвращает числа
+def write_planted(rows):
+    # rows — результат tables.collect(); пишет planted.tex и numbers_planted.tex в каталог таблиц статьи на текущем
+    # языке (tables.write) и возвращает числа
     sel = planted_rows(rows)
     check(sel)
     # таблица приложения и текст рассчитаны на полный набор: все графы досчитаны
@@ -260,19 +263,17 @@ def write_planted(rows, out_dir=tables.TABLES):
     out = numbers(sel)
     agg = tables.aggregate({(r['instance'], r['k']): r for r in sel})
     rows_table = sorted(agg.values(), key=lambda r: (r['c'], r['q'], r['n']))
-    os.makedirs(out_dir, exist_ok=True)
-    with open(os.path.join(out_dir, 'planted.tex'), 'w', encoding='utf-8') as fh:
-        fh.write(table(rows_table))
-    with open(os.path.join(out_dir, 'numbers_planted.tex'), 'w', encoding='utf-8') as fh:
-        fh.write(''.join(f'\\newcommand{{\\{name}}}{{{value}}}\n' for name, value in out.items()))
+    tables.write('planted', table(rows_table))
+    tables.write('numbers_planted', ''.join(f'\\newcommand{{\\{name}}}{{{value}}}\n' for name, value in out.items()))
     return out
 
 
 def main():
     sys.stdout.reconfigure(encoding='utf-8')
     sys.stderr.reconfigure(encoding='utf-8')
+    tables.lang_from_args()
     out = write_planted(tables.collect())
-    print(f'таблицы — {tables.TABLES}: planted.tex, numbers_planted.tex')
+    print(f'таблицы — {tables.article_dir("tables")}: planted.tex, numbers_planted.tex')
     print(out)
 
 

@@ -1,0 +1,85 @@
+\section{Problem statement}\label{sec:problem}
+
+We consider simple graphs, that is, graphs without loops and multiple edges. Let $G=(V,E)$ be the input graph,
+$n=|V|$, and $m=|E|$. The neighborhood $N(v)$ of a vertex $v$ is the set of vertices adjacent to it, and the degree
+of $v$ is $d(v)=|N(v)|$. The subgraph $G[U]$ induced by a set $U\subseteq V$ has vertex set $U$ and all edges of $G$
+with both endpoints in $U$. We denote by $e(U)$ the number of edges of $G[U]$.
+
+A simple graph is a cluster graph if each of its connected components is a complete graph. The vertex sets of the
+components of a cluster graph are its clusters. For a positive integer $p$, we denote by $\Mk(V)$ the set of all
+cluster graphs on $V$ with at most $p$ connected components. Let $V_1,\dots,V_p\subseteq V$ be pairwise disjoint sets
+with $V_1\cup\dots\cup V_p=V$. We denote by $M(V_1,\dots,V_p)$ the cluster graph in $\Mk(V)$ whose clusters are
+$V_1,\dots,V_p$. If some of the sets $V_i$ are empty, then $M(V_1,\dots,V_p)$ has fewer than $p$ clusters. The
+distance between graphs $G_1=(V,E_1)$ and $G_2=(V,E_2)$ is
+\[
+  \rho(G_1,G_2)=|E_1\,\triangle\,E_2|=|E_1\setminus E_2|+|E_2\setminus E_1|.
+\]
+
+\medskip\noindent\textbf{$p$-Cluster Editing ($\CE$).} Given a graph $G=(V,E)$ and an integer $p$ with
+$2\le p\le|V|$, find a cluster graph $M^*\in\Mk(V)$ such that $\rho(G,M^*)=\min_{M\in\Mk(V)}\rho(G,M)$.
+
+\medskip
+In~\cite{SST04,FKPPV14}, the name $p$-Cluster Editing refers to the version in which a solution has exactly $p$
+clusters. The version with at most $p$ clusters considered here is called $p_{\le}$-Cluster Editing
+in~\cite{FKPPV14} and MinDisAgree$[p]$ in~\cite{GG06}. The two versions differ: for the complete graph $K_n$ and
+$p=2$, the optimum is 0 with at most two clusters and $n-1$ with exactly two.
+
+\medskip
+Graphs in $\Mk(V)$ are called solutions, and $\rho(G,M)$ is the cost of a solution $M$. A solution $M^*$ as above is
+optimal, and its cost $\rho(G,M^*)$ is the optimum, denoted by $\OPT$. A vertex pair is said to be edited in a
+solution $M$ if it is adjacent in exactly one of the graphs $G$ and $M$; the number of edited pairs equals $\rho(G,M)$.
+The edited pairs are the edges of $G$ between clusters (they must be deleted) and the pairs of vertices that are
+non-adjacent in $G$ but lie in the same cluster (they must be joined by an edge); see Fig.~\ref{fig:example}. For a
+solution $M=M(V_1,\dots,V_p)$,
+\begin{equation}\label{eq:rho}
+  \rho(G,M)=\sum_{i=1}^p\binom{|V_i|}{2}+m-2\sum_{i=1}^p e(V_i),
+\end{equation}
+since exactly $\binom{|V_i|}2-e(V_i)$ vertex pairs inside the cluster $V_i$ are non-adjacent in $G$, and
+$m-\sum_ie(V_i)$ edges of $G$ lie between clusters. In other words, $\rho(G,M)$ equals $m$ plus the total weight of
+vertex pairs within clusters, where a non-adjacent pair has weight~1 and an adjacent pair has weight $-1$. Hence
+$\CE$ is the problem of partitioning the vertices of a complete graph into at most $p$ parts so as to minimize the
+total weight of pairs within parts~\cite{CR93}.
+
+In the example of Fig.~\ref{fig:example}, $n=9$ and $m=11$. The edited pairs are $\{2,3\}$ and $\{5,7\}$ within
+clusters and the edges $\{2,5\}$, $\{3,8\}$, $\{7,9\}$ between clusters, so $\rho(G,M)=5$. Formula~\eqref{eq:rho}
+gives the same value: $(6+3+1)+11-2(5+2+1)=5$. For $p=3$, this solution is optimal.
+
+\begin{figure}[H]
+\centering
+\begin{tikzpicture}[
+  v/.style={circle,draw,fill=white,inner sep=0pt,minimum size=13pt,font=\footnotesize},
+  keep/.style={line width=0.6pt},
+  add/.style={line width=0.9pt,dash pattern=on 3pt off 2pt},
+  del/.style={line width=0.6pt},
+  cross/.style={cross out,draw,line width=0.9pt,minimum size=7pt,inner sep=0pt},
+  cl/.style={draw=black!60,fill=black!8,rounded corners=9pt,inner sep=6pt}]
+  \node[v] (1) at (0,1.4) {1};
+  \node[v] (2) at (1.4,1.4) {2};
+  \node[v] (3) at (1.4,0) {3};
+  \node[v] (4) at (0,0) {4};
+  \node[v] (5) at (3.1,2.1) {5};
+  \node[v] (6) at (4.5,2.1) {6};
+  \node[v] (7) at (3.8,1.0) {7};
+  \node[v] (8) at (3.1,-0.7) {8};
+  \node[v] (9) at (4.5,-0.7) {9};
+  \begin{scope}[on background layer]
+    \node[cl,fit=(1)(2)(3)(4),label=left:$V_1$] {};
+    \node[cl,fit=(5)(6)(7),label=right:$V_2$] {};
+    \node[cl,fit=(8)(9),label=right:$V_3$] {};
+  \end{scope}
+  \draw[keep] (1)--(2) (1)--(4) (3)--(4) (1)--(3) (2)--(4) (5)--(6) (6)--(7) (8)--(9);
+  \draw[add] (2)--(3) (5)--(7);
+  \draw[del] (2) -- node[cross]{} (5);
+  \draw[del] (3) -- node[cross]{} (8);
+  \draw[del] (7) -- node[cross]{} (9);
+  \begin{scope}[shift={(6.3,1.4)},font=\small]
+    \draw[keep] (0,0)--(0.9,0);
+    \node[right] at (1.0,0) {edge of $G$ within a cluster};
+    \draw[add] (0,-0.7)--(0.9,-0.7);
+    \node[right] at (1.0,-0.7) {added edge};
+    \draw[del] (0,-1.4)--(0.9,-1.4) node[cross,midway]{};
+    \node[right] at (1.0,-1.4) {deleted edge};
+  \end{scope}
+\end{tikzpicture}
+\caption{A graph $G$ and a solution $M=M(V_1,V_2,V_3)$ with $\rho(G,M)=5$.}\label{fig:example}
+\end{figure}

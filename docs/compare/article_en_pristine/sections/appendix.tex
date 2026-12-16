@@ -1,0 +1,129 @@
+\clearpage
+\section*{Appendix}\label{sec:appendix}
+
+% Appendix tables go on float-only pages in order of first mention; the fill fraction of such a page is not
+% restricted, so that two short tables fit on one page.
+\renewcommand{\floatpagefraction}{0.1}
+% tables on such pages are aligned to the top rather than centered vertically
+\makeatletter\setlength{\@fptop}{0pt}\makeatother
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Lower bounds on real-world graphs with up to 1222 vertices and the best PBILS cost over the runs,
+$f_{\min}$. The columns give the vertex subset bound (Proposition~\ref{pr:subset}), the $P_3$ packing bound
+(Proposition~\ref{pr:p3}), LP+ (Proposition~\ref{pr:lpplus}), and the sign matrix bound
+(Proposition~\ref{pr:sign}). LP+ was solved for graphs with at most 120 vertices. A dash means that the bound was not
+computed.}\label{tab:boundsreal}
+\begin{tabular}{lr rrrr r}
+\toprule
+graph & $k$ & subset & $P_3$ & LP+ & sign & $f_{\min}$ \\
+\midrule
+\tabin{tables/bounds_real.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+% explanation of the algorithm table columns, shared by the captions
+\newcommand{\algnote}{$L$ is the largest computed lower bound, and $L=\OPT$ when the optimum is known; $f$ and $t$
+are the solution cost and running time. The approximation algorithm is CSW for $k=2$, A3 for $k=3$, and $\Nik$ for
+$k\ge4$, all on the GPU. PBILS values are means over three runs. An entry ``$>$600'' means that the run hit the time
+limit (on random and noisy cluster graphs, on at least one graph of the set), so no $f$ is available; a dash in
+columns $f$ and $t$ means that the algorithm was not run because it had exceeded the limit on smaller graphs
+(Section~\ref{sec:setup}).}
+
+\begin{table}[p]
+\centering\scriptsize\setlength{\tabcolsep}{4pt}
+\caption{Costs and running times on noisy cluster graphs ($n$ vertices, $c$ clusters, each vertex pair flipped
+with probability $q$), $k=c$, averaged over \Graphs{} graphs. $f_{\mathrm{pl}}$ is the cost of the planted partition,
+$\OPT\le f_{\mathrm{pl}}$. Column OPT gives the optimum found by branch and bound for $n=40$; for larger $n$, the
+optimum was not sought. For $n=40$, means are given to one decimal place. $L/f_{\mathrm{pl}}$ is the mean ratio over
+the graphs, rounded down. \algnote}\label{tab:planted}
+\begin{tabular}{rrr rrrr rr rr}
+\toprule
+& & & & & & & \multicolumn{2}{c}{approx. algorithm} & \multicolumn{2}{c}{PBILS} \\
+\cmidrule(lr){8-9}\cmidrule(lr){10-11}
+$c$ & $q$ & $n$ & $f_{\mathrm{pl}}$ & OPT & $L$ & $L/f_{\mathrm{pl}}$ & $f$ & $t$, s & $f$ & $t$, s \\
+\midrule
+\tabin{tables/planted.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\newcommand{\algheader}[1]{%
+\begin{tabular}{lr r rr rrr}
+\toprule
+& & & \multicolumn{2}{c}{approx. algorithm} & \multicolumn{3}{c}{PBILS} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+#1 & $k$ & $L$ & $f$ & $t$, s & $f$ & $t$, s & $f/L$ \\
+\midrule}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Costs and running times on random graphs $G(n,0.1)$, averaged over \Graphs{} graphs. \algnote}\label{tab:gnp01}
+\algheader{$n$}
+\tabin{tables/gnp_p0.1.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Costs and running times on random graphs $G(n,0.3)$, averaged over \Graphs{} graphs. Notation as in
+Table~\ref{tab:gnp01}.}\label{tab:gnp03}
+\algheader{$n$}
+\tabin{tables/gnp_p0.3.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\footnotesize
+\caption{Costs and running times on random graphs $G(n,0.5)$, averaged over \Graphs{} graphs. Notation as in
+Table~\ref{tab:gnp01}.}\label{tab:gnp05}
+\algheader{$n$}
+\tabin{tables/gnp_p0.5.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+% header of the real-world graph tables; the f/L column appears only for graphs with up to 1222 vertices
+\newcommand{\realheadersmall}{%
+\begin{tabular}{lr r rr rrrr r}
+\toprule
+& & & \multicolumn{2}{c}{approx. algorithm} & \multicolumn{4}{c}{PBILS} & \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-9}
+graph & $k$ & $L$ & $f$ & $t$, s & $f$ & $t$, s & $f/L$ & $(f-L)/m$ & spectral \\
+\midrule}
+\newcommand{\realheader}{%
+\begin{tabular}{lr r rr rrr r}
+\toprule
+& & & \multicolumn{2}{c}{approx. algorithm} & \multicolumn{3}{c}{PBILS} & \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+graph & $k$ & $L$ & $f$ & $t$, s & $f$ & $t$, s & $(f-L)/m$ & spectral \\
+\midrule}
+
+% extra column of the real-world graph tables
+\newcommand{\realnote}{Column ``spectral'' gives the cost $\rho$ of spectral bisection, which was computed only
+for $k=2$.}
+
+\begin{table}[htbp]
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Costs and running times on real-world graphs with up to 1222 vertices. \algnote{} \realnote}\label{tab:realsmall}
+\realheadersmall
+\tabin{tables/real_small.tex}
+\bottomrule
+\end{tabular}
+\end{table}
+
+\begin{table}[htbp]
+\centering\scriptsize\setlength{\tabcolsep}{3pt}
+\caption{Costs and running times on real-world graphs with 2708 to $282\,480$ vertices. Notation as in
+Table~\ref{tab:realsmall}. The ratio $f/L$ is at most \RealRatioMax{} here and is not shown
+(Section~\ref{sec:real}). On ogbn\_arxiv and ruwiki\_clickstream, spectral bisection did not finish within 1~h.}\label{tab:realbig}
+\realheader
+\tabin{tables/real_medium.tex}
+\midrule
+\tabin{tables/real_large.tex}
+\bottomrule
+\end{tabular}
+\end{table}

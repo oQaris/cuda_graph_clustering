@@ -1,0 +1,32 @@
+\section{Conclusion}
+
+\textit{Q1.} On small graphs where the optimum could be found, PBILS found it in every run. On large noisy cluster
+graphs with two clusters, the lower bounds prove that the PBILS solutions are optimal; with three and five clusters,
+the PBILS cost exceeds the optimum by at most \PlantedErrMax\,\%, and on graphs with 5000 vertices by a fraction of a
+percent. On large random graphs, PBILS achieves most of the largest possible improvement over a random partition. On
+road and transit graphs with $k=2$ and $k=3$, PBILS solutions are noticeably worse than optimal: spectral bisection,
+CSW, and A3 find better solutions, and for $k=2$ the lower bound on these graphs is close to the optimum.
+
+\textit{Q2.} On large graphs, the sign matrix bound with a tuned diagonal shift is the strongest: it is always the
+largest on random graphs with 200 or more vertices, and almost always on noisy cluster graphs and real-world graphs.
+The vertex subset bound, the $P_3$ packing bound, and the sign matrix bound with zero shift are computed in seconds or
+minutes, whereas tuning the shift and solving LP+ take up to two hours. However, only the sign matrix bound with a
+tuned shift certifies optimality on large noisy cluster graphs with two clusters and accounts for edges between
+clusters on large real-world graphs. On small graphs, LP+ is often the largest bound, but it was not solved on graphs
+with more than 120 vertices.
+
+\textit{Q3.} Algorithm $\Nik$, which uses no local search, gives noticeably worse costs than PBILS. Algorithms CSW
+and A3, which use local search, give costs close to those of PBILS: on random graphs with 100 or more vertices, the CSW
+cost is slightly below the mean PBILS cost on some of them, while the A3 cost is always slightly higher; on road and
+transit graphs, both beat PBILS wherever they produced a solution. PBILS, CSW, A3, and $\Nik$ were compared on the
+GPU: on large random and noisy cluster graphs PBILS is faster than CSW and A3, on real-world graphs with 1000 or more
+vertices it is almost always faster than CSW, and A3 is faster than PBILS on most large real-world graphs. At the same
+time, CSW applies only to $k=2$ and A3 only to $k=3$, $\Nik$ with $k=5$ fits into the time limit only on small graphs,
+whereas PBILS, with a longer time limit, produced solutions on all graphs for all~$k$.
+
+The results suggest two directions for future work. The first is stronger lower bounds for large graphs with
+$k\ge3$, for example the semidefinite relaxation with the constraints $Y_{uv}\ge-1/(k-1)$~\cite{FJ97}, which for $k=2$
+coincides with the sign matrix bound with the best shift: on most real-world graphs it is unclear how much of the gap
+between a solution and the bound is due to the weakness of the bound and how much to the suboptimality of the
+solution. The second is the initial population of PBILS: in this paper it is random, whereas on road and transit
+graphs it could be built from the solutions of spectral bisection, CSW, or A3.
