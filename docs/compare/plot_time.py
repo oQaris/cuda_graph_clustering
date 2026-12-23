@@ -50,9 +50,7 @@ def setup():
                          'ytick.major.width': 0.6, 'pdf.fonttype': 42})  # TrueType вместо Type 3
 
 
-def plot(rows, bands=None):
-    # bands — tables.time_ratio_bands: 95-процентные интервалы отношений (английская статья, повторные запуски)
-    bands = bands or {}
+def plot(rows):
     rows = [r for r in rows.values() if r['family'].startswith('gnp')]
     fig, axes = plt.subplots(1, len(GNP_DENSITIES), figsize=(16 / 2.54, 5.4 / 2.54), sharey=True)
     for ax, p in zip(axes, GNP_DENSITIES):
@@ -62,13 +60,6 @@ def plot(rows, bands=None):
             pts = [(r['n'], r['apx_t'] / r['pbils_t']) for r in sel if r.get('apx_t') and r.get('pbils_t')]
             if pts:
                 ax.plot(*zip(*pts), color=COLORS[i], linestyle=DASHES[i], linewidth=1.2)
-            band = [(r['n'],) + bands[(r['instance'], k)][:3] for r in sel if (r['instance'], k) in bands]
-            if band:
-                for n, v, _, _ in band:
-                    x = dict(pts)[n]
-                    assert abs(v - x) <= 1e-9 * x, (n, v, x)
-                ns, _, lo, hi = zip(*band)
-                ax.fill_between(ns, lo, hi, color=COLORS[i], alpha=0.18, linewidth=0, zorder=0)
         ax.set_xscale('log')
         ax.set_yscale('log')
         ax.set_title(equals('density', p), fontsize=8)
@@ -86,10 +77,9 @@ def plot(rows, bands=None):
 
 def main():
     tables.lang_from_args()
-    raw = tables.collect()
-    rows = tables.aggregate(raw)
+    rows = tables.aggregate(tables.collect())
     setup()
-    fig = plot(rows, tables.time_ratio_bands(raw) if tables.REPEAT_ACTIVE else None)
+    fig = plot(rows)
     out = os.path.join(tables.article_dir('figures'), NAME)
     os.makedirs(os.path.dirname(out), exist_ok=True)
     fig.savefig(out)

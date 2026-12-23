@@ -9,20 +9,10 @@
 \usepackage{enumitem}
 \usepackage{graphicx}
 \usepackage[labelsep=period]{caption}  % ``Figure 1.'', ``Table 1.''
-\usepackage{tikz}  % Fig. 1
-\usetikzlibrary{babel,fit,backgrounds,shapes.misc}
 \usepackage[hidelinks]{hyperref}
 
-% theorems from other papers: the source follows the number without parentheses, ``Theorem 2 [6, Theorem 3].''
-\newtheoremstyle{cited}{\topsep}{\topsep}{\itshape}{}{\bfseries}{.}{ }{\thmname{#1}\thmnumber{ #2}\thmnote{ \mdseries#3}}
-\theoremstyle{cited}
-\newtheorem{theorem}{Theorem}
 \theoremstyle{plain}
-\newtheorem{lemma}{Lemma}
 \newtheorem{proposition}{Proposition}
-\newtheorem{corollary}{Corollary}
-\theoremstyle{definition}
-\newtheorem{remark}{Remark}
 
 \newcommand{\CE}{\mathrm{CE}_{\le p}}
 \newcommand{\Mk}{\mathcal{M}_{\le p}}

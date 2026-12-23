@@ -1,13 +1,11 @@
 \section{Algorithms}\label{sec:algorithms}
 
-This section describes approximation algorithms for problem~$\CE$ and the PBILS algorithm. Let
-$N[v]=N(v)\cup\{v\}$ denote the closed neighborhood of a vertex $v$. For $U\subseteq V$ and $v\in V$, let
-$N_U(v)=N(v)\cap U$; for $v\in U$, this is the neighborhood of $v$ in $G[U]$.
+Let $N[v]=N(v)\cup\{v\}$ denote the closed neighborhood of a vertex $v$.
 
 \subsection{Local search}
 
-Let $M=M(V_1,\dots,V_p)$ and let a vertex $v$ belong to $V_a$. Moving $v$ to the set $V_b$, $b\ne a$, replaces $V_a$
-with $V_a\setminus\{v\}$ and $V_b$ with $V_b\cup\{v\}$. By~\eqref{eq:rho}, this changes $\rho$ by
+Let $M=M(V_1,\dots,V_p)$ and $v\in V_a$. By~\eqref{eq:rho}, moving the vertex $v$ to a set $V_b$, $b\ne a$, changes
+$\rho$ by
 \begin{equation}\label{eq:move}
   (|V_b|-|V_a|+1)-2\,\bigl(|N(v)\cap V_b|-|N(v)\cap V_a|\bigr).
 \end{equation}
@@ -18,43 +16,28 @@ the most.
 \algin{a graph $G=(V,E)$ and a cluster graph $M=M(V_1,\dots,V_p)$.}
 \algout{a cluster graph $M\in\Mk(V)$.}
 \begin{algsteps}
-\item Find a vertex $v$ and a set $V_b$, $v\notin V_b$, such that moving $v$ to $V_b$ decreases $\rho(G,M)$ the most.
+\item Find a vertex $v$ and a set $V_b$ such that moving $v$ to $V_b$ decreases $\rho(G,M)$ the most.
 \item If this decrease is not positive, return $M$.
 \item Move $v$ to $V_b$ and go to step~1.
 \end{algsteps}
 \end{algo}
 
-Each move in step~3 decreases $\rho$ by at least one, so the number of moves is at most the cost $\rho(G,M)$ of the
-initial solution~$M$. The procedure returns a local optimum, that is, a graph in which moving any vertex to another
-set does not decrease $\rho$. Procedure $\mathrm{LS}_2$ coincides with procedure LS of~\cite{IIM19,CSW08}.
+Each move decreases $\rho$ by at least one, so the number of moves is at most the cost of the initial solution. The
+procedure returns a local optimum: moving any single vertex to another set does not decrease $\rho$. Procedure
+$\mathrm{LS}_2$ coincides with procedure LS of~\cite{CSW08,IIM19}.
 
-\subsection{Algorithms for \texorpdfstring{$p=2$}{p = 2}}
+\subsection{Approximation algorithms}\label{sec:approx}
 
-For each vertex $v\in V$, algorithm BBC~\cite{BBC04} builds the graph $M(N[v],V\setminus N[v])$ and returns the one
-of these $n$ graphs closest to $G$. For $p=2$, it is a 3-approximation algorithm~\cite{BBC04}. Algorithm
-CSW~\cite{CSW08} (Algorithm~\ref{alg:csw}) applies procedure $\mathrm{LS}_2$ to each of these graphs.
+\textbf{Algorithm CSW}~\cite{CSW08} is defined for $p=2$. For each vertex $v\in V$, it applies procedure
+$\mathrm{LS}_2$ to the graph $M(N[v],V\setminus N[v])$ and returns the best of the $n$ solutions obtained. CSW is a
+2-approximation algorithm~\cite{CSW08}. Without local search, that is, if the best of the graphs
+$M(N[v],V\setminus N[v])$ is returned, the approximation ratio is~3~\cite{BBC04}.
 
-\begin{algo}{CSW}\label{alg:csw}
-\algin{a graph $G=(V,E)$.}
-\algout{a cluster graph $M\in\mathcal M_{\le2}(V)$.}
-\begin{algsteps}
-\item For each vertex $v\in V$:
-\item \quad set $M_v=M(N[v],V\setminus N[v])$;
-\item \quad run procedure $\mathrm{LS}_2$ on $G$ and $M_v$, and denote the result by $\overline M_v$.
-\item Return the graph $M$ closest to $G$ among the graphs $\overline M_v$.
-\end{algsteps}
-\end{algo}
-
-\begin{theorem}[\cite{CSW08}]
-Let $p=2$. For every graph $G$, algorithm CSW finds a graph $M\in\mathcal M_{\le2}(V)$ with $\rho(G,M)\le2\OPT$.
-\end{theorem}
-
-\subsection{Algorithms for \texorpdfstring{$p=3$}{p = 3}}
-
-For $p=3$, \cite{IIM19} proposed algorithms A1, A2, and A3. Algorithm A1 takes the closed neighborhood of each vertex
-in turn as the first cluster, splits the remaining vertices into at most two clusters with algorithm CSW, and returns
-the solution closest to $G$ among those obtained; the approximation ratio of A1 is~6 and its running time is
-$O(n^6)$~\cite[Theorem~3, Remark~1]{IIM19}. Algorithm A2 (Algorithm~\ref{alg:a2}) does not use local search.
+\medskip
+\textbf{Algorithms A2 and A3}~\cite{IIM19} are defined for $p=3$. Algorithm A2 is given below
+(Algorithm~\ref{alg:a2}); its approximation ratio is $6-12/n$~\cite{IIM19}.
+Algorithm A3 applies procedure $\mathrm{LS}_3$ to the graph found by A2. The procedure never increases $\rho$, so the
+approximation ratio of A2 also holds for A3.
 
 \begin{algo}{A2}\label{alg:a2}
 \algin{a graph $G=(V,E)$ with $n=|V|\ge3$.}
@@ -62,25 +45,14 @@ $O(n^6)$~\cite[Theorem~3, Remark~1]{IIM19}. Algorithm A2 (Algorithm~\ref{alg:a2}
 \begin{algsteps}
 \item For each ordered pair of vertices $(u,v)$ with $u\ne v$:
 \item \quad set $V_1=\{u\}\cup(N(u)\setminus\{v\})$;
-\item \quad set $V_2=\{v\}\cup N_{V\setminus V_1}(v)$, $V_3=V\setminus(V_1\cup V_2)$ (the set $V_3$ may be empty),
-and $M_{uv}=M(V_1,V_2,V_3)$.
-\item Return the graph $M_2$ closest to $G$ among the graphs $M_{uv}$ and $K_n$.
+\item \quad set $V_2=\{v\}\cup(N(v)\setminus V_1)$, $V_3=V\setminus(V_1\cup V_2)$, and $M_{uv}=M(V_1,V_2,V_3)$.
+\item Return the graph $M_2$ closest to $G$ among the graphs $M_{uv}$ and the complete graph $K_n$ on $V$.
 \end{algsteps}
 \end{algo}
 
-\begin{theorem}[{\cite[Theorem~4]{IIM19}}]
-Let $p=3$ and $n\ge3$. For every graph $G$, algorithm A2 finds a graph $M_2\in\mathcal M_{\le3}(V)$ with
-$\rho(G,M_2)\le(6-12/n)\OPT$.
-\end{theorem}
-
-Algorithm A2 runs in $O(n^3)$ time~\cite[Remark~2]{IIM19}. Algorithm A3~\cite[Section~3]{IIM19} is an improved
-version of A2: it applies procedure $\mathrm{LS}_3$ to the graph found by A2. The procedure never increases $\rho$, so
-the approximation ratio of A2 also holds for A3, and the cost of A3 never exceeds that of A2.
-
-\subsection{Algorithm \texorpdfstring{$\Nik$}{N1p}}
-
-Algorithm $\Nik$~\cite{IIN11} is defined for every $p\ge2$. It runs procedure $\mathrm P(G,p)$
-(Algorithm~\ref{alg:p}).
+\textbf{Algorithm $\Nik$}~\cite{IIN11} is defined for every $p\ge2$. It runs the recursive procedure
+$\mathrm P(G,p)$ (Algorithm~\ref{alg:p}). For $n\ge3$, its approximation ratio is
+$(3-6/n)^{p-1}\le3^{p-1}$~\cite{IIN11}.
 
 \begin{algo}{Procedure $\mathrm P(G,i)$}\label{alg:p}
 \algin{a graph $G=(V,E)$ and an integer $i\ge2$.}
@@ -96,73 +68,53 @@ result by $M_u$.
 \end{algsteps}
 \end{algo}
 
-\begin{theorem}[\cite{IIN11}]
-Let $n\ge3$. For every graph $G$, algorithm $\Nik$ finds a graph $M\in\Mk(V)$ with
-$\rho(G,M)\le(3-6/n)^{p-1}\OPT\le3^{p-1}\OPT$.
-\end{theorem}
+For $n\ge3$, algorithm $\mathrm N^1_2$ chooses among the graphs $M(N[v],V\setminus N[v])$, from which CSW starts its
+local search. Every graph considered by $\mathrm N^1_3$ is either $K_n$ or one of the graphs $M_{uv}$ of algorithm A2.
+Hence the cost of CSW never exceeds that of $\mathrm N^1_2$, and the costs of A2 and A3 never exceed that of
+$\mathrm N^1_3$. In the experiments, we therefore use CSW for $p=2$, A3 for $p=3$, and $\Nik$ for $p\ge4$.
 
-For $n\ge3$, procedure $\mathrm P(G,2)$ executes step~2, so algorithm $\mathrm N^1_2$ coincides with BBC. Since
-procedure $\mathrm{LS}_2$ never increases $\rho$, the cost of CSW never exceeds that of $\mathrm N^1_2$. Each of the
-graphs among which procedure $\mathrm P(G,3)$ chooses is either $K_n$ or the graph $M_{uv}$ of algorithm A2 for some
-pair $(u,v)$ with $v\notin N[u]$; hence the costs of A2 and A3 never exceed that of $\mathrm N^1_3$.
+\subsection{Algorithm \ALG{}}\label{sec:alg}
 
-\subsection{Population-based iterated local search}
-
-Algorithm PBILS was proposed in~\cite{Mor}. We use the GPU implementation of~\cite{BR26} with the modifications
-listed at the end of this subsection. The algorithm maintains a population of $N_{\mathrm{pop}}$ solutions. In the
-initial population, every vertex of every solution is assigned to one of $p$ clusters uniformly at random, and the best
-of these solutions becomes the incumbent. Each iteration consists of four steps.
+Algorithm \ALG{} modifies the GPU implementation~\cite{BR26} of the population-based iterated local search algorithm
+PBILS~\cite{Mor}. It maintains a population of $N_{\mathrm{pop}}$ solutions. In the initial population,
+every vertex of every solution is assigned to one of $p$ clusters uniformly at random. The best solution found so far is
+called the incumbent. Each iteration consists of four steps.
 \begin{enumerate}[label=\arabic*.,leftmargin=*]
-\item Tournament selection picks a solution from the population $N_{\mathrm{pop}}$ times: each time, $T$ random solutions
-are drawn and the one with the smallest $\rho$ is selected.
+\item Tournament selection~\cite{MG95} is repeated $N_{\mathrm{pop}}$ times: $T$ random solutions are drawn from the
+population, and the one with the smallest cost is selected.
 \item Each selected solution is improved by procedure $\mathrm{LS}_p$. Ties between moves that decrease $\rho$ the
-most are broken as follows. The vertices are numbered from $0$ to $n-1$. For each solution and each iteration, two
+most are broken as follows. As above, $V=\{1,\dots,n\}$. For each solution and each iteration, two
 numbers are drawn uniformly at random: $\beta$ from the numbers in $\{1,\dots,n-1\}$ coprime to~$n$, and $\gamma$ from
 $\{0,\dots,n-1\}$. The procedure takes the move of the vertex $v$ with the smallest value of $(\beta v+\gamma)\bmod n$
 and, among equally good moves of this vertex, the move to the cluster with the smallest index. If the best of the
 obtained local optima is better than the incumbent, it becomes the new incumbent.
-\item The $\lfloor gN_{\mathrm{pop}}\rfloor$ worst local optima are replaced with copies of the $\lfloor
-gN_{\mathrm{pop}}\rfloor$ best ones, where $g$ is the replacement fraction (the ``go with the winners''
-scheme~\cite{AV94}).
+\item ``Go with the winners''~\cite{AV94}: the $\lfloor gN_{\mathrm{pop}}\rfloor$ worst local optima are replaced with
+copies of the $\lfloor gN_{\mathrm{pop}}\rfloor$ best ones, where $g$ is the replacement fraction.
 \item Each solution is perturbed: every vertex moves, with probability $\delta$, to another cluster chosen uniformly
 at random. The perturbed solutions form the next population.
 \end{enumerate}
 The algorithm stops when the incumbent has not improved for $E_s$ consecutive iterations or after $I_{\max}$
-iterations.
+iterations, and returns the incumbent.
 
-The implementation of~\cite{BR26} differs from the algorithm of~\cite{Mor} as follows. It processes the solutions of
-the population in parallel on the GPU, one thread block per solution, and supports any $p\le64$. For each solution, it
-stores the cluster sizes and the numbers $|N(v)\cap V_b|$ for all vertices $v$ and clusters $V_b$, from which the
-change~\eqref{eq:move} of any move is found in $O(1)$ time. When a vertex $u$ moves from $V_a$ to $V_b$, only the
-numbers $|N(v)\cap V_a|$ and $|N(v)\cap V_b|$ of its neighbors $v$ change, each by one. The implementation
-of~\cite{Mor} instead stores the changes~\eqref{eq:move} themselves and updates them for all $n$ vertices after every
-move. Random numbers come from a counter-based generator, so a run with a given seed is reproducible, and the CPU and
-GPU versions of this implementation produce the same solutions. A perturbed vertex moves to another cluster chosen
-uniformly at random, whereas in~\cite{Mor} it moves to the other cluster with the smallest change~\eqref{eq:move}; for
-$p=2$ the two rules coincide. The incumbent is updated only with local optima, whereas in~\cite{Mor} perturbed
-solutions are also taken into account.
+Algorithm \ALG{} differs from the implementation of~\cite{BR26} in three ways: step~3 is added; ties in
+step~2 are broken by the random order described above instead of by the smallest vertex index; and the tournament size
+is $T=2$ instead of $T=5$. Random tie-breaking is used on graphs with at most $32\,767$ vertices; on larger graphs,
+ties are broken by vertex index. The effect of each modification is measured in Section~\ref{sec:ablation}. In turn,
+the implementation of~\cite{BR26} differs from the original algorithm~\cite{Mor} in the perturbation: in~\cite{Mor}, a
+perturbed vertex moves to the cluster with the smallest change~\eqref{eq:move} rather than to a random one. For $p=2$,
+the two rules coincide.
 
-Three modifications are new in this paper: the tournament size is $T=2$ instead of $T=5$ in~\cite{Mor,BR26}; step~3
-is added; and ties in step~2 are broken by the random order described above instead of by the smallest vertex
-index. Random tie-breaking is used on graphs with at most $32\,767$ vertices; on larger graphs, ties are broken by
-vertex index. The effect of each new modification is measured in Section~\ref{sec:ablation}.
+\subsection{GPU implementation}\label{sec:impl}
 
-\subsection{Implementation of the approximation algorithms}
+In \ALG, as in~\cite{BR26}, the solutions of the population are processed in parallel, one thread block per solution.
+For each solution, the cluster sizes and the numbers $|N(v)\cap V_b|$ for all vertices $v$ and clusters $V_b$ are
+stored, so the change~\eqref{eq:move} of any move is found in $O(1)$ time. When a vertex $u$ moves from $V_a$ to
+$V_b$, only the numbers $|N(v)\cap V_a|$ and $|N(v)\cap V_b|$ of its neighbors $v$ change, each by one.
 
-In procedure $\mathrm{LS}_p$, the best move is found using binary trees whose inner nodes store maxima: for each
-ordered pair of different clusters $V_a$, $V_b$, a tree stores the quantities $|N(x)\cap V_b|-|N(x)\cap V_a|$ for the
-vertices $x\in V_a$. A step of the procedure that moves a vertex $v$ takes $O(p^2+p(d(v)+1)\log n)$ operations.
-Algorithms $\Nik$ and A2 are implemented by enumerating solutions, with $\rho$ updated from vertex degrees and
-triangle counts; our implementation of $\Nik$ runs in $O(n^{p+1})$ time. The outputs of our programs matched those of
-straightforward implementations of procedure $\mathrm{LS}_p$ and algorithms CSW, A1, A2, and $\Nik$ on random graphs
-with 2 to 9 vertices.
-
-Algorithms CSW, A3, and $\Nik$ are also implemented on the GPU. In CSW, each thread block runs procedure
-$\mathrm{LS}_2$ from its own initial solution. In A2, each block enumerates the graphs $M_{uv}$ for one vertex $u$ at
-a time; in A3, procedure $\mathrm{LS}_3$ then runs in a single block. In $\Nik$ for $p\ge4$, each block fixes the
-vertices~$u$ at the first two levels of the recursion of procedure~$\mathrm P$ and enumerates all solutions with this
-choice. Instead of binary trees, procedure $\mathrm{LS}_p$ in the GPU implementations of CSW and A3 keeps maxima over
-groups of 256 vertices and, after a move, recomputes the maxima only for the groups that contain the moved vertex or
-its neighbors. In CSW and A3, the choice of move and the tie-breaking order of solutions with equal $\rho$ are the
-same as on the CPU; the CPU and GPU implementations of all three algorithms produced identical costs on every pair
-$(G,p)$ for which both costs were obtained.
+To compare running times on the same hardware, we also implemented CSW, A3, and $\Nik$ on the GPU. In CSW, each thread
+block runs procedure $\mathrm{LS}_2$ from its own initial solution. In A2, each block enumerates the graphs $M_{uv}$
+for one vertex $u$ at a time; in A3, procedure $\mathrm{LS}_3$ then runs in a single block. In CSW and A3,
+procedure $\mathrm{LS}_p$ stores the best move for each group of 256 vertices and, after a move, updates only the groups
+that contain the moved vertex or its neighbors. In $\Nik$ for $p\ge4$, each block fixes the vertices~$u$ at the first
+two levels of the recursion of procedure~$\mathrm P$ and enumerates all solutions with this choice; the total time is
+$O(n^{p+1})$.

@@ -68,10 +68,14 @@ REPEAT_CPU = {'csw': (2,), 'a2': (3,), 'a3': (3,), 'iin': (4,)}  # A3 на CPU �
 REPEAT_ACTIVE = False
 # Абляция (табл. tab:ablation): вариант, его имя в макросах и в таблице; ничьи по номеру вершины сравниваются только
 # при n ≤ SHUFFLE_MAX_N — на больших графах случайных ничьих нет и прогоны совпадают с прогонами статьи
-ABLATION = (('original', 'BR', '\\cite{BR26}'), ('t5', 'TFive', '$T=5$'), ('no_gww', 'NoGww', 'without step~3'),
+ABLATION = (('original', 'BR', 'PBILS~\\cite{BR26}'), ('t5', 'TFive', '$T=5$'), ('no_gww', 'NoGww', 'without step~3'),
             ('index_ties', 'IndexTies', 'ties by index'))
 SHUFFLE_MAX_N = 32767
 ABLATION_MAX_REAL_N = 50405
+ROADS = ('osm_', 'gtfs_', 'city_roads')  # графы дорог и транспортных сетей — по началу имени
+# Влияние вероятности возмущения δ (табл. tab:delta): значение δ и его имя в макросах; классы графов таблицы
+DELTA_WORDS = {0.05: 'DFive', 0.1: 'DTen', 0.2: 'DTwenty'}
+ITER_MAX = 100
 
 
 def mean(xs):
@@ -353,6 +357,9 @@ WARM_GRAPHS = ('city_reviews', 'ogbn_arxiv', 'wiki_talk_ru', 'ruwiki_clickstream
 # копия проекта Overleaf, там LF)
 ARTICLES = {'ru': ('article', None), 'en': ('article_en', '\n')}
 LANG = 'ru'
+# Имя нашего алгоритма в английской статье (макрос \ALG в tables/numbers.tex и подпись рис. bounds_gnp); PBILS — исходный
+# алгоритм Моршинина
+ALG_NAME = 'PBILS-GWW'
 # Строки таблиц и макросов текста. Перечни list… — тройки: между элементами, между двумя, перед последним из трёх и
 # более (listing); в английском тексте все перечни — «A and B», «A, B, and C».
 EN_LIST = (', ', ' and ', ', and ')
@@ -417,29 +424,28 @@ TEXT = {
         'list': EN_LIST, 'list_and': EN_LIST, 'list_comma': EN_LIST,
         'except': ' except {}',
         'at_k': '{name} for $p={k}$',
-        'graphs_head': 'graph & vertices and edges & $n$ & $m$ & source',
+        'graphs_head': 'graph & vertices and edges & $n$ & $m$ & reference',
         'a1_better': ' (a {n}-vertex graph, where the difference is {diff})',
         'iin_by_p': ('for every~$q$', 'depending on~$q$'),
         'csw_slow': '{name}, where CSW is {pct}\\,\\% faster',
         'road_all': 'all {total}', 'road_some': '{fast} of {total}',
-        'road_a3': ', including {where} road and transit graphs, where the cost of A3 is also lower than that of PBILS',
+        'road_a3': ', including {where} road and transit graphs, where the cost of A3 is also lower than that of \\ALG{{}}',
         'over_k': '{names} for $p={k}$', 'over_k_join': ', and ',
         'over_none': '. On these pairs, CSW and A3 produced no solutions',
         'over_note': '. Of these, {algs} produced a solution on {names}{tail}',
-        'over_all': ', and its cost is lower than that of PBILS',
-        'over_no': ', and its cost is higher than that of PBILS',
-        'over_some': ', and its cost is lower than that of PBILS only on {}',
+        'over_all': ', and its cost is lower than that of \\ALG{}',
+        'over_no': ', and its cost is higher than that of \\ALG{}',
+        'over_some': ', and its cost is lower than that of \\ALG{{}} only on {}',
         'big_none': '{alg}{limit} on none', 'big_few': '{alg}{limit} only on {names}',
         'big_many': '{alg}{limit} on {count} of them',
         'big_limit': (' finished within the limit', ''), 'big_join': ', and ',
-        'sign_z': ', whereas with a tuned $z$ it is at least the edge-count bound~\\eqref{eq:edges} on all of these'
-                  ' graphs',
+        'sign_z': ', whereas with tuned $z$ it is at least that bound on all of these graphs',
         'gnp_where': '$G(100,{p})$ with $p={k}$',
         'all_p': 'all',
+        'delta_class': {'road': 'road and transit', 'other': 'other real-world', 'gnp': '$G(n,q)$'},
         'count_word': ('no', 'one', 'two', 'three'), 'all_word': ('', '', 'both ', 'all '),
-        'exact_miss': ', and in {hit} of {runs} runs on the other {count}, {all}with $n={n}$; the cost of each'
-                      ' remaining run exceeds the optimum by~{excess}',
-        'time_ns': '; on {names}, where the mean time of PBILS is lower, the difference in time is not significant',
+        'exact_miss': '; in the other {count} runs, {all}with $n={n}$, the cost exceeds the optimum by~{excess}',
+        'time_ns': '; on {names}, where the mean time of \\ALG{{}} is lower, the difference in time is not significant',
         'graphs': {
             'karate': 'karate club members, interaction outside the club',
             'dolphins': 'bottlenose dolphins, frequent co-occurrence',
@@ -450,12 +456,12 @@ TEXT = {
             'cora': 'machine learning papers, citations',
             'citeseer': 'scientific papers, citations',
             'twitch_ru': 'Russian-speaking Twitch streamers, mutual follows',
-            'runet_as': 'autonomous systems of Russian organizations, BGP links',
+            'runet_as': 'Russian autonomous systems, BGP links; Oct. 2026',
             'lastfm_asia': 'LastFM users from Asia, mutual follows',
-            'gtfs_spb': 'St.~Petersburg surface transit stops, consecutive on a trip',
+            'gtfs_spb': 'St.~Petersburg surface transit, consecutive stops; Sep. 2021',
             'osm_omsk': 'Omsk road intersections, road segments',
             'tolokers': 'Toloka workers, shared task',
-            'gtfs_moscow': 'Moscow surface transit stops, consecutive on a trip',
+            'gtfs_moscow': 'Moscow surface transit, consecutive stops; Oct. 2022',
             'pubmed': 'PubMed papers on diabetes, citations',
             'osm_spb': 'St.~Petersburg road intersections, road segments',
             'osm_moscow': 'Moscow road intersections, road segments',
@@ -466,8 +472,8 @@ TEXT = {
             'city_reviews': 'review authors (Yandex Maps), common businesses',
             'ogbn_arxiv': 'arXiv CS papers, citations',
             'wiki_talk_ru': 'Russian Wikipedia users, talk pages; 2-core',
-            'osm_moscow_service': 'Moscow road intersections, road and service road segments',
-            'ruwiki_clickstream': 'Russian Wikipedia articles, clicks; 3-core',
+            'osm_moscow_service': 'Moscow road intersections, incl. service roads',
+            'ruwiki_clickstream': 'Russian Wikipedia articles, clicks, Sep. 2026; 3-core',
         },
     },
 }
@@ -630,7 +636,14 @@ def rows_ks(rows, name):
     return sorted(k for (nm, k) in rows if nm == name)
 
 
+def gap_pct(ratio, digits):
+    # погрешность (f − L)/L в процентах по отношению f/L (на наборах параметров — среднее по графам)
+    return '---' if ratio is None else decimal(f'{100 * (ratio - 1):.{digits}f}')
+
+
 def table_algorithms(rows, items, label, with_spectral=False, with_ratio=True):
+    # в английской статье вместо f/L и (f − L)/m — один столбец (f − L)/L в процентах; на графах от 2708 вершин он мал и
+    # даётся с четырьмя знаками
     # with_ratio — столбец f/L для PBILS; на графах реальных систем от 2708 вершин он почти везде 1,000 и не нужен
     # (там решения сравниваются по (f − L)/m, столбец with_spectral)
     lines = []
@@ -641,6 +654,12 @@ def table_algorithms(rows, items, label, with_spectral=False, with_ratio=True):
             vals = [caption if k == ks[0] else '', str(k), num(r.get('lb'))]
             vals += approx_cells(r)
             vals += [num(r.get('pbils_f')), sec(r.get('pbils_t'))]
+            if LANG == 'en':
+                vals += [gap_pct(r.get('pbils_ratio'), 2 if with_ratio else 4)]
+                if with_spectral:
+                    vals += [num(r.get('spectral_f'))]
+                lines.append(cells(vals) + ' \\\\')
+                continue
             if with_ratio:
                 vals += ['---' if r.get('pbils_ratio') is None else decimal(f"{r['pbils_ratio']:.3f}")]
             if with_spectral:
@@ -682,13 +701,20 @@ GRAPH_CITES = {
 }
 
 
+# Английская статья ссылается только на публикации; откуда взяты данные и на какую дату, говорит текст п. sec:setup
+GRAPH_CITES_EN = dict(
+    {name: cites.removesuffix(',Pei') for name, cites in GRAPH_CITES.items()},
+    polbooks='New06', runet_as='Luc13', gtfs_spb='KWD18', gtfs_moscow='KWD18', tolokers='PKDBP23', osm_omsk='Boe17',
+    osm_spb='Boe17', osm_moscow='Boe17', osm_moscow_service='Boe17', wiki_talk_ru='SKS16', ruwiki_clickstream='GLY23')
+
+
 def table_graphs(rows):
     columns = {'ru': 'l p{7.2cm} rr l', 'en': '@{}l >{\\raggedright\\arraybackslash}p{8.2cm} rr l@{}'}[LANG]
     lines = [f'\\begin{{tabular}}{{{columns}}}', '\\toprule', phrase('graphs_head') + ' \\\\', '\\midrule']
     for group, (names, _) in REAL_GROUPS.items():
         for name in names:
             r = rows.get((name, 2), {})
-            text, cites = phrase('graphs')[name], GRAPH_CITES[name]
+            text, cites = phrase('graphs')[name], (GRAPH_CITES_EN if LANG == 'en' else GRAPH_CITES)[name]
             lines.append(f'{name.replace("_", chr(92) + "_")} & {text} & {num(r.get("n"))} & {num(r.get("m"))} & '
                          f'\\cite{{{cites}}} \\\\')
         lines.append('\\addlinespace')
@@ -784,6 +810,17 @@ def write_numbers_experiment(rows, out, gnp, real, roads, dec3):
         rd = [r for r in roads if r['k'] == k and r.get(ls + '_f') is not None and r.get('lb') is not None]
         for key, word in ((ls, {2: 'Csw', 3: 'AThree'}[k]), ('pbils', 'Pbils' + word_k)):
             span([(r[key + '_f'] - r['lb']) / r['m'] for r in rd], 3, 'RoadGap' + word)
+    if LANG == 'en':
+        # графы дорог: во сколько раз разрыв f − L у нашего алгоритма больше, чем у CSW, A3 и спектрального деления; у
+        # спектрального деления — его доля в разрыве нашего алгоритма, % («не больше …», вверх)
+        def gap_times(k, key):
+            return [(r['pbils_f'] - r['lb']) / (r[key] - r['lb']) for r in roads
+                    if r['k'] == k and r.get(key) is not None]
+        for k, key, word in ((2, 'csw_cuda_f', 'Csw'), (3, 'a3_cuda_f', 'AThree')):
+            times = gap_times(k, key)
+            assert min(times) > 1
+            span(times, 1, 'RoadGapTimes' + word)
+        out['RoadSpecGapShareMax'] = one(up(100 / min(gap_times(2, 'spectral_f')), 1))
     # спуск LS₃ в A3 на GPU на графах реальных систем от 2708 вершин
     ls3 = [r['ls3_cuda_t'] for r in real if r['n'] >= 2708 and r.get('a3_cuda_status') == 'ok']
     out['LsThreeMaxTime'] = sec(max(ls3, default=None), ceil=True)
@@ -965,7 +1002,7 @@ def write_numbers_spectral(rows, out, gnp, real, dec3):
     out['CertCholMaxN'] = num(max(chol))
     shift_gain = [100 * (r['spec'] - r['spec0']) / r['pbils_f'] for r in gnp if r['n'] >= 1000]
     out['GnpShiftGainMax'] = decimal(f'{up(max(shift_gain), 2):.2f}')
-    roads = [r for r in real if r['instance'].startswith(('osm_', 'gtfs_', 'city_roads'))]
+    roads = [r for r in real if r['instance'].startswith(ROADS)]
     out['RoadLbEdgesMax'] = decimal(f'{up(max((r["lb"] - r["edges"]) / r["m"] for r in roads), 4):.4f}')
 
     # Утверждения текста, которые названы перечислением графов и k: проверка, что данные их не опровергают.
@@ -1061,6 +1098,9 @@ def write_numbers_bounds_text(rows, agg, out):
             assert all(gap[(a, k)] > gap[(b, k)] for a, b in zip(GNP_MAIN, GNP_MAIN[1:])), (p, k, gap)
         for n in GNP_MAIN:
             assert all(gap[(n, a)] < gap[(n, b)] for a, b in zip(GNP_KS, GNP_KS[1:])), (p, n, gap)
+    if LANG == 'en':
+        worst = max(r['pbils_f'] / r['lb'] for r in gnp if r['n'] == GNP_MAIN[-1])
+        out['GapPctTenThousandMax'] = decimal(f'{up(100 * (worst - 1), 1):.1f}')
     out['GapTenThousandMax'] = dec3(up(max(r['pbils_f'] / r['lb'] for r in gnp if r['n'] == GNP_MAIN[-1]), 3))
     # текст: на скольких G(n, p) среднее значение PBILS при k = 5 больше, чем при k = 4 (оптимум с ростом k не растёт,
     # значит, при k = 5 PBILS находит оптимум не в каждом запуске); все такие графы — с p = 0,5
@@ -1112,7 +1152,7 @@ def check_experiment_claims(rows):
     # текст записывает словами («во всех случаях», «на всех графах дорог»): проверка, что данные их не опровергают.
     main = [r for r in rows.values() if main_family(r)]
     real = [r for r in main if r['family'] == 'real']
-    roads = [r for r in real if r['instance'].startswith(('osm_', 'gtfs_', 'city_roads'))]
+    roads = [r for r in real if r['instance'].startswith(ROADS)]
     # LS₃ уменьшила значение A2 во всех случаях, где получено решение A3
     assert all(r['a3_f'] < r['a2_f'] for r in main if r.get('a3_f') is not None and r.get('a2_f') is not None)
     # графы дорог: m < 2n; CSW, A3 и спектральное деление лучше PBILS везде, где получены; спектральное деление
@@ -1171,6 +1211,14 @@ def write_numbers_stats(rows, out, gnp, real, roads):
     # текст: на всех реальных графах, где CSW, A3 и спектральное деление лучше PBILS, разность значима
     for word in ('RealLsTwo', 'RealLsThree', 'Spectral'):
         assert out[word + 'BetterSig'] == out[word + 'Better'], word
+
+    # графы реальных систем, кроме дорог и транспортных сетей: на скольких наш алгоритм значимо лучше и значимо хуже
+    # CSW, A3 и спектрального деления
+    for k, key, word in ((2, 'csw_cuda_f', 'Csw'), (3, 'a3_cuda_f', 'AThree'), (2, 'spectral_f', 'Spec')):
+        sel = [r for r in real if r['k'] == k and r.get(key) is not None and r.get('pbils_f')
+               and delta_class(r) == 'other']
+        out[f'Other{word}Pairs'] = len(sel)
+        out[f'Other{word}Worse'], out[f'Other{word}Better'] = sig(sel, key)
 
     def tci(r, alg):
         # отношение среднего времени алгоритма к среднему времени PBILS с интервалом
@@ -1234,6 +1282,37 @@ def time_ratio_bands(rows):
     return out
 
 
+def ablation_pairs(rows):
+    # набор абляции — как в campaign.sh: G(n, q) с n ≥ 1000 и реальные графы до ABLATION_MAX_REAL_N вершин
+    return {key for key, r in rows.items() if 'pbils_f' in r and (
+        r['family'].startswith('gnp') and r['n'] >= 1000 or r['family'] == 'real' and r['n'] <= ABLATION_MAX_REAL_N)}
+
+
+def delta_class(r):
+    return 'gnp' if r['family'].startswith('gnp') else 'road' if r['instance'].startswith(ROADS) else 'other'
+
+
+def delta_results(rows):
+    # δ → прогоны конфигурации статьи с этим δ на парах абляции и на всех графах дорог: записи stats.ablation с
+    # разностью средних значений d = (δ − 0,4)/0,4 в процентах; поправка Холма — по всем парам одного δ
+    import stats
+    partial = os.environ.get('COMPARE_PARTIAL') == '1'
+    expected = ablation_pairs(rows) | {key for key, r in rows.items() if r['family'] == 'real' and 'pbils_f' in r
+                                       and r['instance'].startswith(ROADS)}
+    res = stats.ablation(configs=stats.DELTAS)
+    out = {}
+    for config, delta in sorted(stats.DELTAS.items(), key=lambda x: x[1]):
+        sel = res[config]
+        if not partial:
+            assert {(r['instance'], r['k']) for r in sel} == expected, (config, len(sel), len(expected))
+            assert all(r['runs'] == REPEAT_RUNS for r in sel), config
+        for r in sel:
+            row = rows[(r['instance'], r['k'])]
+            r.update(n=row['n'], m=row['m'], cls=delta_class(r), row=row)
+        out[delta] = sel
+    return out
+
+
 def write_ablation(rows, out):
     # Табл. tab:ablation и макросы Abl…: конфигурация статьи против каждого варианта по парам (граф, p) набора
     # абляции. Значимо — критерий Манна — Уитни отвергает равенство на уровне 0,05 с поправкой Холма по парам, вошедшим
@@ -1245,9 +1324,7 @@ def write_ablation(rows, out):
     partial = os.environ.get('COMPARE_PARTIAL') == '1'
     res = stats.ablation()
     blocks, summary = [], {}
-    # набор абляции — как в campaign.sh: G(n, q) с n ≥ 1000 и реальные графы до ABLATION_MAX_REAL_N вершин
-    expected = {key for key, r in rows.items() if 'pbils_f' in r and (
-        r['family'].startswith('gnp') and r['n'] >= 1000 or r['family'] == 'real' and r['n'] <= ABLATION_MAX_REAL_N)}
+    expected = ablation_pairs(rows)
     for config, word, label in ABLATION:
         sel = res.get(config, [])
         if not partial:
@@ -1319,10 +1396,99 @@ def write_ablation(rows, out):
         assert all(0.95 <= t5[x] <= 1.05 for x in ('it', 'time')), t5
 
 
+def write_delta(rows, out):
+    # Табл. tab:delta (δ против 0,4 по классам графов и p) и макросы Delta… п. sec:delta. Значимость — как в абляции:
+    # критерий Манна — Уитни с поправкой Холма по всем парам одного δ; против детерминированных алгоритмов — Уилкоксон с
+    # поправкой Холма по графам. Изменение разрыва f − L — медиана по парам в процентах, отрицательная — меньшее δ лучше.
+    import stats
+    res = delta_results(rows)
+
+    def median(xs):
+        xs = sorted(xs)
+        return xs[len(xs) // 2] if len(xs) % 2 else mean(xs[len(xs) // 2 - 1:len(xs) // 2 + 1])
+
+    def geo(xs):
+        return math.exp(mean([math.log(x) for x in xs]))
+
+    def gap_change(r):
+        lb = r['row']['lb']
+        base, other = r['mean_ours'] - lb, mean(r['runs_f']) - lb
+        if base == other:
+            return 0.0
+        assert base > 0, r['instance']
+        return 100 * (other - base) / base
+
+    blocks, table = [], {}
+    for cls in ('road', 'other', 'gnp'):
+        lines = []
+        ks = sorted({r['k'] for sel in res.values() for r in sel if r['cls'] == cls})
+        for k in ks:
+            line = [phrase('delta_class')[cls] if k == ks[0] else '', str(k)]
+            for d, sel in res.items():
+                part = [r for r in sel if r['cls'] == cls and r['k'] == k]
+                sig = [r for r in part if r['p_holm'] < stats.ALPHA]
+                iters = [i for r in part for i in r['iters']]
+                t = dict(pairs=len(part), better=sum(r['d'] < 0 for r in sig), worse=sum(r['d'] > 0 for r in sig),
+                         med=median([gap_change(r) for r in part]), cap=100 * sum(i >= ITER_MAX for i in iters) / len(iters),
+                         it=geo([r['it_ratio'] for r in part]), time=geo([r['t_ratio'] for r in part]))
+                assert all(x < PBILS_LIMIT for r in part for x in r['times'])
+                table[(cls, k, d)] = t
+                if len(line) == 2:
+                    line.append(str(t['pairs']))
+                med = f"{t['med']:.1f}"
+                line += [f"{t['better']}/{t['worse']}", decimal('0.0' if med == '-0.0' else med).replace('-', '$-$'),
+                         str(round(t['cap']))]
+            lines.append(cells(line) + ' \\\\')
+        blocks.append('\n'.join(lines))
+    write('delta', '\n\\midrule\n'.join(blocks) + '\n')
+
+    def one(x):
+        return decimal(f'{x:.1f}')
+    out['DeltaPairs'] = len(res[0.05])
+    # графы дорог: любое меньшее δ значимо лучше на каждой паре; медианы уменьшения разрыва, наружу
+    road = [t for (cls, k, d), t in table.items() if cls == 'road']
+    assert all(t['better'] == t['pairs'] and t['worse'] == 0 for t in road)
+    out['DeltaRoadGapMin'] = str(math.floor(min(-t['med'] for t in road)))
+    out['DeltaRoadGapMax'] = str(math.ceil(max(-t['med'] for t in road)))
+    out['DeltaRoadIterMax'] = one(up(max(t['it'] for t in road), 1))
+    out['DeltaRoadTimeMax'] = one(up(max(t['time'] for t in road), 1))
+    # G(n, q): при p = 2 δ = 0,2 лучше на всех парах; при p ≥ 3 любое меньшее δ хуже, незначимо только на части пар с
+    # p = 3 и δ = 0,2
+    t = table[('gnp', 2, 0.2)]
+    assert t['better'] == t['pairs']
+    out['DeltaGnpTwoPairs'], out['DeltaGnpTwoGap'] = t['pairs'], one(-t['med'])
+    big = {key: t for key, t in table.items() if key[0] == 'gnp' and key[1] >= 3}
+    ns = [key for key, t in big.items() if t['worse'] < t['pairs']]
+    assert ns == [('gnp', 3, 0.2)] and all(t['better'] == 0 for t in big.values()), ns
+    out['DeltaGnpThreeNs'], out['DeltaGnpThreePairs'] = big[ns[0]]['pairs'] - big[ns[0]]['worse'], big[ns[0]]['pairs']
+    out['DeltaGnpGapMin'] = one(-up(-min(t['med'] for t in big.values()), 1))
+    out['DeltaGnpGapMax'] = one(up(max(t['med'] for t in big.values()), 1))
+    # другие реальные графы: разности в обе стороны
+    other = [t for (cls, k, d), t in table.items() if cls == 'other']
+    assert any(t['better'] > t['worse'] for t in other) and any(t['better'] < t['worse'] for t in other)
+    # доля запусков, остановленных пределом I_max, при δ = 0,4 — наибольшая по строкам таблицы
+    keys = {(r['instance'], r['k']) for r in res[0.05]}
+    base = {}
+    for key in keys:
+        base.setdefault((delta_class(rows[key]), key[1]), []).extend(rows[key]['pbils_runs_iters'])
+    out['DeltaCapBaseMax'] = one(up(max(100 * mean([i >= ITER_MAX for i in v]) for v in base.values()), 1))
+    # графы дорог против CSW, A3 и спектрального деления: на скольких графах они значимо лучше при каждом меньшем δ
+    for k, rival, word in ((2, 'spectral_f', 'Spec'), (2, 'csw_cuda_f', 'Csw'), (3, 'a3_cuda_f', 'AThree')):
+        counts = []
+        for d, sel in res.items():
+            part = [r for r in sel if r['cls'] == 'road' and r['k'] == k and r['row'].get(rival) is not None]
+            adj = stats.holm([stats.wilcoxon_p(r['runs_f'], r['row'][rival]) for r in part])
+            counts.append(sum(a < stats.ALPHA and mean(r['runs_f']) > r['row'][rival] for a, r in zip(adj, part)))
+        out[f'DeltaRoad{word}Pairs'] = len(part)
+        out[f'DeltaRoad{word}Min'], out[f'DeltaRoad{word}Max'] = min(counts), max(counts)
+    assert out['DeltaRoadSpecMin'] == out['DeltaRoadSpecPairs'], 'текст: спектральное деление лучше при всех δ'
+
+
 def write_numbers(rows, agg):
     # Числа, которые текст статьи берёт из данных: \newcommand{\Имя}{значение}. Диапазоны и счёт графов — по каждому
     # графу (rows), зависимость от n и k — по средним по графам набора параметров (agg).
-    out = {'Graphs': len(SEEDS)}
+    out = {'ALG': ALG_NAME} if LANG == 'en' else {}
+    out['Graphs'] = len(SEEDS)
     small = [r for r in rows.values() if r['family'].startswith('gnp') and r.get('n') and r['n'] <= EXACT_MAX_N]
     known = [r for r in small if r.get('opt') is not None]
     out['ExactPairs'] = len(small)
@@ -1354,7 +1520,7 @@ def write_numbers(rows, agg):
         sel = [r for r in known if r['k'] in ks and r.get(alg + '_f') is not None]
         out[f'Exact{word}Pairs'] = len(sel)
         out[f'Exact{word}Opt'] = sum(r[alg + '_f'] == r['opt'] for r in sel)
-        out[f'Exact{word}Max'] = fmt_ratio(max(r[alg + '_f'] / r['opt'] for r in sel)) if sel else '---'
+        out[f'Exact{word}Max'] = fmt_ratio(max(r[alg + '_f'] / r['opt'] for r in sel), ceil=True) if sel else '---'
         if alg == 'iin_cuda':
             assert out[f'Exact{word}Opt'] == 0, alg
         else:
@@ -1388,6 +1554,9 @@ def write_numbers(rows, agg):
         gaps = [r['pbils_f'] / r['lb'] for r in sel if r.get('pbils_f') and r.get('lb')]
         out[f'Gap{word}Min'] = dec3(-up(-min(gaps), 3)) if gaps else '---'
         out[f'Gap{word}Max'] = dec3(up(max(gaps), 3)) if gaps else '---'
+        if LANG == 'en':  # то же как погрешность (f − L)/L в процентах, концы наружу
+            out[f'GapPct{word}Min'] = decimal(f'{-up(-100 * (min(gaps) - 1), 1):.1f}')
+            out[f'GapPct{word}Max'] = decimal(f'{up(100 * (max(gaps) - 1), 1):.1f}')
     # Наибольшее n, при котором алгоритм уложился в лимит, по плотностям: диапазон «от … до …» или одно число.
     for alg, k, word in [('iin_cuda', 4, 'IinFour'), ('iin_cuda', 5, 'IinFive'), ('csw_cuda', 2, 'Csw'),
                          ('a3_cuda', 3, 'AThree')]:
@@ -1404,7 +1573,7 @@ def write_numbers(rows, agg):
     # самый долгий учтённый запуск PBILS на G(n, p)
     out['PbilsMaxTimeGnp'] = sec(max((r['pbils_tmax'] for r in gnp if r.get('pbils_tmax')), default=None), ceil=True)
     real = [r for r in rows.values() if r['family'] == 'real']
-    roads = [r for r in real if r['instance'].startswith(('osm_', 'gtfs_', 'city_roads')) and r.get('pbils_f')]
+    roads = [r for r in real if r['instance'].startswith(ROADS) and r.get('pbils_f')]
     # N¹₅ на графах реальных систем при k = 5 и где он уложился в лимит
     five = [r for r in real if r['k'] == 5]
     out['RealPairsFive'] = len(five)
@@ -1413,6 +1582,8 @@ def write_numbers(rows, agg):
     out['RealGapEdgesMin'] = dec3(-up(-min(gap), 3)) if gap else '---'
     out['RealGapEdgesMax'] = dec3(up(max(gap), 3)) if gap else '---'
     ratio_big = [r['pbils_f'] / r['lb'] for r in real if r.get('pbils_f') and r.get('lb') and r['n'] >= 2708]
+    if LANG == 'en':
+        out['RealGapPctMax'] = decimal(f'{up(100 * (max(ratio_big) - 1), 2):.2f}')
     out['RealRatioMax'] = decimal(f'{up(max(ratio_big), 3):.3f}') if ratio_big else '---'
     spec = [r for r in real if r['k'] == 2 and r.get('spectral_f') is not None and r.get('pbils_f')]
     out['SpectralPairs'] = len(spec)
@@ -1479,6 +1650,7 @@ def write_numbers(rows, agg):
     if REPEAT_ACTIVE:
         write_numbers_stats(rows, out, gnp, real, roads)
         write_ablation(rows, out)
+        write_delta(rows, out)
     lines = [f'\\newcommand{{\\{name}}}{{{value}}}' for name, value in out.items()]
     write('numbers', '\n'.join(lines) + '\n')
     return out

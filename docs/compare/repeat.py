@@ -22,13 +22,17 @@ from run import (APPROX_LIMIT, APPROX_THREADS, PBILS_FLAGS, PBILS_LIMIT, SOCKET0
 REPEAT_DIR = os.path.join(RESULTS, 'repeat')
 BASE_RESULTS = os.path.join(os.path.dirname(os.path.abspath(__file__)), '..', 'data', 'compare')
 # Варианты PBILS: ours — конфигурация статьи; original — PBILS из [BR26] (турнир 5, без GWW, ничьи по номеру вершины;
-# возмущение случайное, а не жадное, как в [Mor]); остальные — конфигурация статьи без одного из трёх изменений.
+# возмущение случайное, а не жадное, как в [Mor]); no_gww, t5, index_ties — конфигурация статьи без одного из трёх
+# изменений; d005, d01, d02 — она же с другой вероятностью возмущения δ (в статье 0,4).
 CONFIGS = {
     'ours': PBILS_FLAGS,
     'original': ['--original'],
     'no_gww': PBILS_FLAGS + ['--gww', '0'],
     't5': PBILS_FLAGS + ['--tournament', '5'],
     'index_ties': PBILS_FLAGS + ['--no-shuffle-ties'],
+    'd005': PBILS_FLAGS + ['--perturb', '0.05'],
+    'd01': PBILS_FLAGS + ['--perturb', '0.1'],
+    'd02': PBILS_FLAGS + ['--perturb', '0.2'],
 }
 CHUNK_SECONDS = 300    # прогон дольше этого (по прежнему замеру) — пара делится на куски по CHUNK_RUNS прогонов
 CHUNK_RUNS = 10

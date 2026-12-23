@@ -1,13 +1,14 @@
+\newcommand{\ALG}{PBILS-GWW}
 \newcommand{\Graphs}{5}
 \newcommand{\ExactPairs}{180}
 \newcommand{\ExactKnown}{164}
 \newcommand{\ExactPbilsAllPairs}{162}
 \newcommand{\ExactPbilsRuns}{4920}
 \newcommand{\ExactPbilsHitRuns}{4918}
-\newcommand{\ExactPbilsMissNote}{, and in 29 of 30 runs on the other two, both with $n=40$; the cost of each remaining run exceeds the optimum by~1}
+\newcommand{\ExactPbilsMissNote}{; in the other two runs, both with $n=40$, the cost exceeds the optimum by~1}
 \newcommand{\ExactCswPairs}{45}
 \newcommand{\ExactCswOpt}{43}
-\newcommand{\ExactCswMax}{1.01}
+\newcommand{\ExactCswMax}{1.02}
 \newcommand{\ExactAThreePairs}{40}
 \newcommand{\ExactAThreeOpt}{8}
 \newcommand{\ExactAThreeMax}{1.09}
@@ -21,8 +22,12 @@
 \newcommand{\ExcessIinMax}{72}
 \newcommand{\GapGnpMin}{1.003}
 \newcommand{\GapGnpMax}{1.112}
+\newcommand{\GapPctGnpMin}{0.3}
+\newcommand{\GapPctGnpMax}{11.2}
 \newcommand{\GapHundredMin}{1.014}
 \newcommand{\GapHundredMax}{1.173}
+\newcommand{\GapPctHundredMin}{1.4}
+\newcommand{\GapPctHundredMax}{17.3}
 \newcommand{\MaxNIinFour}{$2000$}
 \newcommand{\MaxNIinFive}{$500$}
 \newcommand{\MaxNCsw}{$10\,000$}
@@ -33,6 +38,7 @@
 \newcommand{\RealDoneIinFive}{5}
 \newcommand{\RealGapEdgesMin}{0.001}
 \newcommand{\RealGapEdgesMax}{0.441}
+\newcommand{\RealGapPctMax}{0.79}
 \newcommand{\RealRatioMax}{1.008}
 \newcommand{\SpectralPairs}{25}
 \newcommand{\SpectralBetter}{11}
@@ -68,6 +74,11 @@
 \newcommand{\RoadGapAThreeMax}{0.184}
 \newcommand{\RoadGapPbilsThreeMin}{0.233}
 \newcommand{\RoadGapPbilsThreeMax}{0.389}
+\newcommand{\RoadGapTimesCswMin}{2.7}
+\newcommand{\RoadGapTimesCswMax}{15.4}
+\newcommand{\RoadGapTimesAThreeMin}{1.6}
+\newcommand{\RoadGapTimesAThreeMax}{3.8}
+\newcommand{\RoadSpecGapShareMax}{7.7}
 \newcommand{\LsThreeMaxTime}{1.96}
 \newcommand{\LsThreeGainMin}{1.5}
 \newcommand{\LsThreeGainMax}{41.3}
@@ -83,14 +94,14 @@
 \newcommand{\GnpSmallTimeMax}{0.50}
 \newcommand{\RealAThreeTimePairs}{18}
 \newcommand{\RealAThreeFaster}{16}
-\newcommand{\RoadAThreeNote}{, including all 8 road and transit graphs, where the cost of A3 is also lower than that of PBILS}
+\newcommand{\RoadAThreeNote}{, including all 8 road and transit graphs, where the cost of A3 is also lower than that of \ALG{}}
 \newcommand{\ExRoadSpecGap}{104}
 \newcommand{\ExRoadCswGap}{2280}
 \newcommand{\ExRoadPbilsGap}{12\,042}
 \newcommand{\ExRoadPbilsExcess}{11\,712}
 \newcommand{\PbilsOverCount}{7}
 \newcommand{\PbilsOverList}{city\_reviews, ogbn\_arxiv, wiki\_talk\_ru, osm\_moscow\_service, and ruwiki\_clickstream for $p=3$, and ogbn\_arxiv and ruwiki\_clickstream for $p=2$}
-\newcommand{\PbilsOverNote}{. Of these, A3 produced a solution on wiki\_talk\_ru and osm\_moscow\_service, and its cost is lower than that of PBILS only on osm\_moscow\_service}
+\newcommand{\PbilsOverNote}{. Of these, A3 produced a solution on wiki\_talk\_ru and osm\_moscow\_service, and its cost is lower than that of \ALG{} only on osm\_moscow\_service}
 \newcommand{\RealBigApproxNote}{CSW finished within the limit on none, and A3 only on osm\_moscow\_service and wiki\_talk\_ru}
 \newcommand{\RealPairEdgeMin}{26}
 \newcommand{\RealPairEdgeMax}{42\,878}
@@ -115,7 +126,7 @@
 \newcommand{\GainShareMax}{0.80}
 \newcommand{\SignRealBelowEdgesMin}{0.39}
 \newcommand{\SignRealBelowEdgesMax}{62.6}
-\newcommand{\RealSignBelowEdgesNote}{, whereas with a tuned $z$ it is at least the edge-count bound~\eqref{eq:edges} on all of these graphs except city\_roads\_l and osm\_moscow\_service}
+\newcommand{\RealSignBelowEdgesNote}{, whereas with tuned $z$ it is at least that bound on all of these graphs except city\_roads\_l and osm\_moscow\_service}
 \newcommand{\RandRatioMax}{1.080}
 \newcommand{\TimeSignRealMax}{8124}
 \newcommand{\CertTimeMax}{18\,159}
@@ -137,6 +148,7 @@
 \newcommand{\GnpHundredPairs}{60}
 \newcommand{\GnpHundredSignBest}{59}
 \newcommand{\GnpHundredLpBestWhere}{$G(100,0.1)$ with $p=5$}
+\newcommand{\GapPctTenThousandMax}{1.6}
 \newcommand{\GapTenThousandMax}{1.016}
 \newcommand{\GnpKFiveWorse}{8}
 \newcommand{\RealLpPlusPairs}{12}
@@ -154,7 +166,16 @@
 \newcommand{\RealLsThreeWorseSig}{15}
 \newcommand{\SpectralBetterSig}{11}
 \newcommand{\SpectralWorseSig}{14}
-\newcommand{\RealAThreeTimeNsNote}{; on artnet, where the mean time of PBILS is lower, the difference in time is not significant}
+\newcommand{\OtherCswPairs}{15}
+\newcommand{\OtherCswWorse}{3}
+\newcommand{\OtherCswBetter}{6}
+\newcommand{\OtherAThreePairs}{16}
+\newcommand{\OtherAThreeWorse}{1}
+\newcommand{\OtherAThreeBetter}{15}
+\newcommand{\OtherSpecPairs}{17}
+\newcommand{\OtherSpecWorse}{3}
+\newcommand{\OtherSpecBetter}{14}
+\newcommand{\RealAThreeTimeNsNote}{; on artnet, where the mean time of \ALG{} is lower, the difference in time is not significant}
 \newcommand{\PbilsCostHalfMax}{0.14}
 \newcommand{\PbilsTimeHalfMax}{19}
 \newcommand{\ApxTimeHalfMax}{5}
@@ -197,3 +218,24 @@
 \newcommand{\AblIndexTiesIterTimeGeo}{0.91}
 \newcommand{\AblIndexTiesLower}{237}
 \newcommand{\AblIndexTiesHigher}{38}
+\newcommand{\DeltaPairs}{302}
+\newcommand{\DeltaRoadGapMin}{32}
+\newcommand{\DeltaRoadGapMax}{59}
+\newcommand{\DeltaRoadIterMax}{7.4}
+\newcommand{\DeltaRoadTimeMax}{2.8}
+\newcommand{\DeltaGnpTwoPairs}{60}
+\newcommand{\DeltaGnpTwoGap}{8.9}
+\newcommand{\DeltaGnpThreeNs}{5}
+\newcommand{\DeltaGnpThreePairs}{60}
+\newcommand{\DeltaGnpGapMin}{3.7}
+\newcommand{\DeltaGnpGapMax}{9.7}
+\newcommand{\DeltaCapBaseMax}{5.2}
+\newcommand{\DeltaRoadSpecPairs}{8}
+\newcommand{\DeltaRoadSpecMin}{8}
+\newcommand{\DeltaRoadSpecMax}{8}
+\newcommand{\DeltaRoadCswPairs}{7}
+\newcommand{\DeltaRoadCswMin}{6}
+\newcommand{\DeltaRoadCswMax}{7}
+\newcommand{\DeltaRoadAThreePairs}{8}
+\newcommand{\DeltaRoadAThreeMin}{5}
+\newcommand{\DeltaRoadAThreeMax}{6}

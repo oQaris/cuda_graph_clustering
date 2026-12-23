@@ -119,16 +119,19 @@ def success_lower(successes, n, alpha=ALPHA):
 
 # Абляция: конфигурация статьи (ours) против PBILS из [BR26] (original) и против себя без одного из трёх изменений
 ABLATION = ('original', 't5', 'no_gww', 'index_ties')
+# Влияние вероятности возмущения: конфигурация статьи (ours, δ = 0,4) против себя с меньшей δ
+DELTAS = {'d005': 0.05, 'd01': 0.1, 'd02': 0.2}
 
 
-def ablation(directory=REPEAT_DIR):
+def ablation(directory=REPEAT_DIR, configs=ABLATION):
     # config → пары (граф, k), где у обеих конфигураций одинаковое число прогонов: относительная разность средних
     # значений (вариант − ours)/ours в % с интервалом, критерий Манна — Уитни с поправкой Холма по парам варианта,
     # отношение средних времён (вариант/ours) с интервалом, отношение средних чисел итераций (вариант/ours);
-    # identical — прогоны совпали значение в значение
+    # identical — прогоны совпали значение в значение; runs_f, iters, times — прогоны варианта, mean_ours — среднее
+    # значение конфигурации статьи
     ours, meta = pbils_runs('ours', directory)
     out = {}
-    for config in ABLATION:
+    for config in configs:
         runs, _ = pbils_runs(config, directory)
         rows = []
         for key in sorted(runs):
@@ -144,7 +147,8 @@ def ablation(directory=REPEAT_DIR):
             rows.append({'instance': key[0], 'k': key[1], 'family': meta[key], 'runs': len(x),
                          'd': 100 * d / base, 'd_lo': 100 * lo / base, 'd_hi': 100 * hi / base,
                          'p': mann_whitney_p(y, x), 't_ratio': t, 't_lo': t_lo, 't_hi': t_hi,
-                         'it_ratio': float(np.mean(iy) / np.mean(ix)), 'identical': x == y})
+                         'it_ratio': float(np.mean(iy) / np.mean(ix)), 'identical': x == y, 'runs_f': y,
+                         'iters': iy, 'times': ty, 'mean_ours': base})
         for r, adj in zip(rows, holm([r['p'] for r in rows]) if rows else []):
             r['p_holm'] = adj
         out[config] = rows

@@ -32,7 +32,7 @@ SERIES = (('subset', '#e87ba4', (0, (1, 1.5))),
 TEXT = {'ru': {'subset': 'подмножество вершин', 'p3': 'упаковка цепей', 'lp_plus': 'ЛП+', 'spec': 'матрица знаков',
                'ratio': 'оценка / значение PBILS', 'time': 'время, с'},
         'en': {'subset': 'vertex subset', 'p3': '$P_3$ packing', 'lp_plus': 'LP+', 'spec': 'sign matrix',
-               'ratio': 'bound / PBILS cost', 'time': 'time, s'}}
+               'ratio': f'bound / {tables.ALG_NAME} cost', 'time': 'time, s'}}
 # с; bin/bounds (bounds.cpp) печатает время оценок через подмножество вершин и упаковку цепей с точностью 0,0001 с,
 # меньшие времена записаны как 0
 TIME_FLOOR = 1e-4
@@ -127,7 +127,9 @@ def main():
     setup()
     figures = tables.article_dir('figures')
     os.makedirs(figures, exist_ok=True)
-    for name, make in (('bounds_gnp', plot_ratio), ('bounds_time', plot_time)):
+    # в английской статье рисунка с временем нет, наибольшие времена даёт текст п. sec:exp-bounds
+    jobs = [('bounds_gnp', plot_ratio)] + ([('bounds_time', plot_time)] if tables.LANG == 'ru' else [])
+    for name, make in jobs:
         fig = make(rows)
         out = os.path.join(figures, name + '.pdf')
         fig.savefig(out)

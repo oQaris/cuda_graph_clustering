@@ -1,43 +1,19 @@
-\section{Conclusion}
+\section{Conclusions}\label{sec:conclusion}
 
-\textit{Q1.} On small random graphs where the optimum could be found, PBILS found it in \ExactPbilsHitRuns{} of
-\ExactPbilsRuns{} runs, and on small noisy cluster graphs in every run. On large noisy cluster graphs with two
-clusters, the lower bounds prove that the PBILS solutions are optimal; with three and five clusters, the PBILS cost
-exceeds the optimum by at most \PlantedErrMax\,\%, and on graphs with 5000 vertices by at most
-\PlantedErrMaxFiveThousand\,\%. On large random graphs, PBILS achieves most of the largest possible improvement over a
-random partition. On road and transit graphs with $p=2$ and $p=3$, PBILS solutions are noticeably worse than optimal:
-spectral bisection, CSW, and A3 find better solutions, and for $p=2$ the lower bound on these graphs is close to the
-optimum.
+We proposed algorithm \ALG{} for the $p$-Cluster Editing problem and assessed its solutions with lower bounds on the
+optimum. Its three modifications of PBILS significantly improve the solutions, and the ``go with the winners'' step
+contributes most. On small graphs with a known optimum, \ALG{} found it in almost every run. On large noisy cluster
+graphs, the lower bounds prove that its solutions are optimal for two clusters and exceed the optimum by at most
+\PlantedErrMax\,\% for three and five clusters. On random graphs with 100 or more vertices, \ALG{} finds significantly
+better solutions than A3 for $p=3$ and $\Nik$ for $p\ge4$, and for $p=2$ its costs are close to those of CSW. On random
+and noisy cluster graphs with 5000 or more vertices, it is faster than CSW and A3. On road and transit graphs, in
+contrast, spectral bisection, CSW, and A3 find better solutions. With a smaller perturbation probability, the
+solutions of \ALG{} on these graphs improve but remain worse on most of them. On most of the other real-world graphs,
+\ALG{} is better than A3 for $p=3$ and than spectral bisection for $p=2$.
 
-\textit{Q2.} On large graphs, the sign matrix bound with a tuned diagonal shift is the strongest of the computed
-bounds: it is always the largest on random graphs with 200 or more vertices, almost always on real-world graphs, and
-on all large noisy cluster graphs except some with noise $\varepsilon\le\PlantedChainsBestQMax$, where the $P_3$
-packing bound is larger. The vertex subset bound, the $P_3$ packing bound, and the sign matrix bound with zero shift
-are computed in seconds or minutes, whereas tuning the shift and solving LP+ can take about two hours. However, only the
-sign matrix bound with a tuned shift certifies optimality on large noisy cluster graphs with two clusters and accounts
-for edges between clusters on large real-world graphs. On small graphs, LP+ is often the largest bound, but it was not
-solved on graphs with more than 120 vertices.
+Of the lower bounds considered, LP+ is the strongest on small real-world graphs and the sign matrix bound with a tuned
+diagonal shift on almost all large graphs.
 
-\textit{Q3.} Algorithm $\Nik$, which uses no local search, gives noticeably worse costs than PBILS. Algorithms CSW and
-A3, which use local search, give costs close to those of PBILS: on random graphs with 100 or more vertices, the CSW
-cost is slightly below the mean PBILS cost on some of them, while the A3 cost is always slightly higher; on road and
-transit graphs, both have lower costs than PBILS wherever they produced a solution. PBILS, CSW, A3, and $\Nik$ were
-compared on the GPU. On random and noisy cluster graphs with 5000 or more vertices, PBILS is faster than CSW and A3.
-On real-world graphs with 1000 or more vertices, PBILS is faster than CSW wherever CSW finished within the time limit,
-whereas A3 is faster than PBILS on most of the real-world graphs with 2708 or more vertices where A3 produced a
-solution. At the same time, CSW applies only to $p=2$, A3 applies only to $p=3$, and $\Nik$ with $p=5$ fits into the
-time limit only on small graphs, whereas PBILS, with a longer time limit, produced solutions on all graphs for
-all~$p$.
-
-The three modifications of PBILS improve its solutions: compared with the implementation of~\cite{BR26}, the mean cost
-is significantly lower on \AblBRBetter{} of \AblBRPairs{} pairs $(G,p)$, where $G$ is a random graph with 1000 or more
-vertices or a real-world graph with up to $50\,405$ vertices, and significantly higher on none. The ``go with the
-winners'' step contributes most: it does not make an iteration longer, but the incumbent keeps improving for more
-iterations.
-
-The results suggest two directions for future work. The first is stronger lower bounds for large graphs with $p\ge3$:
-on most real-world graphs it is unclear how much of the gap between a solution and the bound is due to the weakness of
-the bound and how much to the suboptimality of the solution. One candidate is the semidefinite relaxation with the
-constraints $Y_{uv}\ge-1/(p-1)$~\cite{FJ97}; for $p=2$, it gives the sign matrix bound with the best shift. The second
-is the initial population of PBILS: in this paper it is random, whereas on road and transit graphs it could be built
-from the solutions of spectral bisection, CSW, or A3.
+We see two directions for future work. The first is stronger lower bounds for large graphs with $p\ge3$, for
+example, by adding constraints to the semidefinite relaxation behind the sign matrix bound~\cite{vDS16}. The second is to choose the perturbation probability during the run and to build the initial population of \ALG{} on road and
+transit graphs from the solutions of spectral bisection, CSW, or A3.

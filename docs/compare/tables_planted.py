@@ -16,7 +16,7 @@ N_WORDS = {1000: 'Thousand', 5000: 'FiveThousand'}
 ALGO_WORDS = (('csw_cuda', 'Csw'), ('a3_cuda', 'AThree'), ('iin_cuda', 'Iin'))
 # «нашёл оптимум во всех 25 случаях» или «в 18 из 25 случаев» (opt_text)
 TEXT = {'ru': {'opt_all': 'во всех {total} случаях', 'opt_some': 'в {found} из {total} случаев'},
-        'en': {'opt_all': 'in all {total} cases', 'opt_some': 'in {found} of {total} cases'}}
+        'en': {'opt_all': 'on all {total} graphs', 'opt_some': 'on {found} of the {total} graphs'}}
 
 
 def algorithms(c):
