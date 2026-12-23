@@ -44,15 +44,23 @@ def label(k):
     return f'{equals("clusters", k)}, {ALGOS[k]}'
 
 
+def width():
+    # ширина рисунка в дюймах: английская статья — полоса журнала 119 мм
+    return {'ru': 16, 'en': 11.9}[tables.LANG] / 2.54
+
+
 def setup():
-    plt.rcParams.update({'font.family': 'serif', 'font.serif': ['DejaVu Serif'], 'mathtext.fontset': 'cm',
-                         'font.size': 8, 'axes.linewidth': 0.6, 'xtick.major.width': 0.6,
+    font = {'ru': {'font.family': 'serif', 'font.serif': ['DejaVu Serif'], 'mathtext.fontset': 'cm'},
+            # журнал просит Arial или Helvetica
+            'en': {'font.family': 'Arial', 'mathtext.fontset': 'custom', 'mathtext.rm': 'Arial',
+                   'mathtext.it': 'Arial:italic', 'mathtext.bf': 'Arial:bold'}}[tables.LANG]
+    plt.rcParams.update({**font, 'font.size': 8, 'axes.linewidth': 0.6, 'xtick.major.width': 0.6,
                          'ytick.major.width': 0.6, 'pdf.fonttype': 42})  # TrueType вместо Type 3
 
 
 def plot(rows):
     rows = [r for r in rows.values() if r['family'].startswith('gnp')]
-    fig, axes = plt.subplots(1, len(GNP_DENSITIES), figsize=(16 / 2.54, 5.4 / 2.54), sharey=True)
+    fig, axes = plt.subplots(1, len(GNP_DENSITIES), figsize=(width(), 5.4 / 2.54), sharey=True)
     for ax, p in zip(axes, GNP_DENSITIES):
         ax.axhline(1.0, color='#9a9a96', linewidth=0.6, zorder=1)
         for i, k in enumerate(GNP_KS):

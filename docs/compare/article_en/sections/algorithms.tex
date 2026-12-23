@@ -12,15 +12,16 @@ $\rho$ by
 At each step, procedure $\mathrm{LS}_p$~\cite{Mor} (Algorithm~\ref{alg:ls}) performs the move that decreases $\rho$
 the most.
 
-\begin{algo}{Procedure $\mathrm{LS}_p$}\label{alg:ls}
-\algin{a graph $G=(V,E)$ and a cluster graph $M=M(V_1,\dots,V_p)$.}
-\algout{a cluster graph $M\in\Mk(V)$.}
-\begin{algsteps}
-\item Find a vertex $v$ and a set $V_b$ such that moving $v$ to $V_b$ decreases $\rho(G,M)$ the most.
-\item If this decrease is not positive, return $M$.
-\item Move $v$ to $V_b$ and go to step~1.
-\end{algsteps}
-\end{algo}
+\begin{algorithm}[H]
+\caption{Procedure $\mathrm{LS}_p$}\label{alg:ls}
+\begin{algorithmic}[1]
+\Statex \textbf{Input:} a graph $G=(V,E)$ and a cluster graph $M=M(V_1,\dots,V_p)$
+\Statex \textbf{Output:} a cluster graph $M\in\Mk(V)$
+\State Find a vertex $v$ and a set $V_b$ such that moving $v$ to $V_b$ decreases $\rho(G,M)$ the most
+\State If this decrease is not positive, return $M$
+\State Move $v$ to $V_b$ and go to step~1
+\end{algorithmic}
+\end{algorithm}
 
 Each move decreases $\rho$ by at least one, so the number of moves is at most the cost of the initial solution. The
 procedure returns a local optimum: moving any single vertex to another set does not decrease $\rho$. Procedure
@@ -39,34 +40,43 @@ $M(N[v],V\setminus N[v])$ is returned, the approximation ratio is~3~\cite{BBC04}
 Algorithm A3 applies procedure $\mathrm{LS}_3$ to the graph found by A2. The procedure never increases $\rho$, so the
 approximation ratio of A2 also holds for A3.
 
-\begin{algo}{A2}\label{alg:a2}
-\algin{a graph $G=(V,E)$ with $n=|V|\ge3$.}
-\algout{a cluster graph $M_2\in\mathcal M_{\le3}(V)$.}
-\begin{algsteps}
-\item For each ordered pair of vertices $(u,v)$ with $u\ne v$:
-\item \quad set $V_1=\{u\}\cup(N(u)\setminus\{v\})$;
-\item \quad set $V_2=\{v\}\cup(N(v)\setminus V_1)$, $V_3=V\setminus(V_1\cup V_2)$, and $M_{uv}=M(V_1,V_2,V_3)$.
-\item Return the graph $M_2$ closest to $G$ among the graphs $M_{uv}$ and the complete graph $K_n$ on $V$.
-\end{algsteps}
-\end{algo}
+\begin{algorithm}[H]
+\caption{A2}\label{alg:a2}
+\begin{algorithmic}[1]
+\Statex \textbf{Input:} a graph $G=(V,E)$ with $n=|V|\ge3$
+\Statex \textbf{Output:} a cluster graph $M_2\in\mathcal M_{\le3}(V)$
+\For{each ordered pair of vertices $(u,v)$ with $u\ne v$}
+\State $V_1\gets\{u\}\cup(N(u)\setminus\{v\})$
+\State $V_2\gets\{v\}\cup(N(v)\setminus V_1)$, $V_3\gets V\setminus(V_1\cup V_2)$
+\State $M_{uv}\gets M(V_1,V_2,V_3)$
+\EndFor
+\State Return the graph $M_2$ closest to $G$ among the graphs $M_{uv}$ and the complete graph $K_n$ on $V$
+\end{algorithmic}
+\end{algorithm}
 
 \textbf{Algorithm $\Nik$}~\cite{IIN11} is defined for every $p\ge2$. It runs the recursive procedure
 $\mathrm P(G,p)$ (Algorithm~\ref{alg:p}). For $n\ge3$, its approximation ratio is
 $(3-6/n)^{p-1}\le3^{p-1}$~\cite{IIN11}.
 
-\begin{algo}{Procedure $\mathrm P(G,i)$}\label{alg:p}
-\algin{a graph $G=(V,E)$ and an integer $i\ge2$.}
-\algout{a cluster graph $M\in\mathcal M_{\le i}(V)$.}
-\begin{algsteps}
-\item If $|V|\le2$, return $G$.
-\item If $i=2$, build the graph $M(N[u],V\setminus N[u])$ for each vertex $u\in V$ and return the one closest to $G$.
-\item For each vertex $u\in V$:
-\item \quad set $V_1=N[u]$; if $V_1=V$, let $M_u$ be the complete graph on $V$ and proceed to the next vertex;
-\item \quad run $\mathrm P(G[V\setminus V_1],i-1)$, add the cluster $V_1$ to the resulting graph, and denote the
-result by $M_u$.
-\item Return the graph closest to $G$ among the graphs $M_u$.
-\end{algsteps}
-\end{algo}
+\begin{algorithm}[H]
+\caption{Procedure $\mathrm P(G,i)$}\label{alg:p}
+\begin{algorithmic}[1]
+\Statex \textbf{Input:} a graph $G=(V,E)$ and an integer $i\ge2$
+\Statex \textbf{Output:} a cluster graph $M\in\mathcal M_{\le i}(V)$
+\State If $|V|\le2$, return $G$
+\State If $i=2$, build the graph $M(N[u],V\setminus N[u])$ for each vertex $u\in V$ and return the one closest to $G$
+\For{each vertex $u\in V$}
+\State $V_1\gets N[u]$
+\If{$V_1=V$}
+\State Let $M_u$ be the complete graph on $V$
+\Else
+\State Run $\mathrm P(G[V\setminus V_1],i-1)$
+\State Let $M_u$ be the resulting graph with the cluster $V_1$ added
+\EndIf
+\EndFor
+\State Return the graph closest to $G$ among the graphs $M_u$
+\end{algorithmic}
+\end{algorithm}
 
 For $n\ge3$, algorithm $\mathrm N^1_2$ chooses among the graphs $M(N[v],V\setminus N[v])$, from which CSW starts its
 local search. Every graph considered by $\mathrm N^1_3$ is either $K_n$ or one of the graphs $M_{uv}$ of algorithm A2.
@@ -79,7 +89,7 @@ Algorithm \ALG{} modifies the GPU implementation~\cite{BR26} of the population-b
 PBILS~\cite{Mor}. It maintains a population of $N_{\mathrm{pop}}$ solutions. In the initial population,
 every vertex of every solution is assigned to one of $p$ clusters uniformly at random. The best solution found so far is
 called the incumbent. Each iteration consists of four steps.
-\begin{enumerate}[label=\arabic*.,leftmargin=*]
+\begin{enumerate}[1.]
 \item Tournament selection~\cite{MG95} is repeated $N_{\mathrm{pop}}$ times: $T$ random solutions are drawn from the
 population, and the one with the smallest cost is selected.
 \item Each selected solution is improved by procedure $\mathrm{LS}_p$. Ties between moves that decrease $\rho$ the

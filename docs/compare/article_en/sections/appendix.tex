@@ -1,5 +1,6 @@
-\clearpage
-\section*{Appendix}\label{sec:appendix}
+\begin{appendices}
+
+\section{Result tables}\label{sec:appendix}
 
 In the tables below, $L$ is the largest computed lower bound ($L=\OPT$ when the optimum is known), and $f$ and $t$ are
 the solution cost and running time; for \ALG{} they are means over 30 runs. The approximation algorithm is CSW for
@@ -8,106 +9,121 @@ both columns $f$ and $t$ mean that it was not run because it had exceeded the li
 gives $(f-L)/L$ for \ALG{} in percent. In Tables~\ref{tab:planted}--\ref{tab:gnp05}, all values are averaged over \Graphs{}
 graphs. In Table~\ref{tab:boundsreal}, $f_{\min}$ is the best cost of \ALG{} over the runs; LP+ was solved only for
 graphs with at most 120 vertices. In Table~\ref{tab:planted}, column OPT gives the optimum found by branch and bound for
-$n=40$, and the ratio $L/f_{\mathrm{pl}}$ is rounded down. In Tables~\ref{tab:realsmall} and~\ref{tab:realbig}, column
+$n=40$, and the ratio $L/f_{\mathrm{pl}}$ is rounded down. In Tables~\ref{tab:realsmall}--\ref{tab:reallarge}, column
 ``spectral'' gives the cost of spectral bisection for $p=2$; on ogbn\_arxiv and ruwiki\_clickstream, it did not finish
 within 1~h.
 
-% Appendix tables go on float-only pages in order of first mention; the fill fraction of such a page is not
-% restricted, so that two short tables fit on one page.
-\renewcommand{\floatpagefraction}{0.1}
-% appendix tables have their own numbering: Table A1, A2, ...
-\setcounter{table}{0}
-\renewcommand{\thetable}{A\arabic{table}}
-\renewcommand{\theHtable}{A\arabic{table}}
-% tables on such pages are aligned to the top rather than centered vertically
-\makeatletter\setlength{\@fptop}{0pt}\makeatother
+\renewcommand{\theHtable}{A\arabic{table}}  % link targets differ from those of the main text
 
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{Lower bounds on real-world graphs with up to 1222 vertices.}\label{tab:boundsreal}
-\begin{tabular}{lr rrrr r}
+\begin{table}[!ht]
+\centering
+\caption{Lower bounds on real-world graphs with up to 1222 vertices}\label{tab:boundsreal}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lr rrrr r@{}}
 \toprule
 graph & $p$ & subset & $P_3$ & LP+ & sign & $f_{\min}$ \\
 \midrule
 \tabin{tables/bounds_real.tex}
-\bottomrule
-\end{tabular}
+\botrule
+\end{tabular*}
 \end{table}
 
-\begin{table}[p]
-\centering\scriptsize\setlength{\tabcolsep}{4pt}
-\caption{Costs and running times on noisy cluster graphs, $p=c$.}\label{tab:planted}
-\begin{tabular}{rrr rrrr rr rr}
+\begin{table}[!ht]
+\centering\setlength{\tabcolsep}{3pt}\setlength{\defaultaddspace}{1.6pt}
+\caption{Costs and running times on noisy cluster graphs, $p=c$}\label{tab:planted}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rrr rrrr rr rr@{}}
 \toprule
 & & & & & & & \multicolumn{2}{c}{approx. algorithm} & \multicolumn{2}{c}{\ALG} \\
 \cmidrule(lr){8-9}\cmidrule(lr){10-11}
 $c$ & $\varepsilon$ & $n$ & $f_{\mathrm{pl}}$ & OPT & $L$ & $L/f_{\mathrm{pl}}$ & $f$ & $t$, s & $f$ & $t$, s \\
 \midrule
 \tabin{tables/planted.tex}
-\bottomrule
-\end{tabular}
+\botrule
+\end{tabular*}
 \end{table}
 
-\newcommand{\algheader}[1]{%
-\begin{tabular}{lr r rr rrr}
+\begin{table}[!ht]
+\centering
+\caption{Costs and running times on random graphs $G(n,0.1)$}\label{tab:gnp01}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rr r rr rrr@{}}
 \toprule
 & & & \multicolumn{2}{c}{approx. algorithm} & \multicolumn{3}{c}{\ALG} \\
 \cmidrule(lr){4-5}\cmidrule(lr){6-8}
-#1 & $p$ & $L$ & $f$ & $t$, s & $f$ & $t$, s & rel. gap, \% \\
-\midrule}
-
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{Costs and running times on random graphs $G(n,0.1)$.}\label{tab:gnp01}
-\algheader{$n$}
+$n$ & $p$ & $L$ & $f$ & $t$, s & $f$ & $t$, s & rel. gap, \% \\
+\midrule
 \tabin{tables/gnp_p0.1.tex}
-\bottomrule
-\end{tabular}
+\botrule
+\end{tabular*}
 \end{table}
 
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{Costs and running times on random graphs $G(n,0.3)$.}\label{tab:gnp03}
-\algheader{$n$}
+\begin{table}[!ht]
+\centering
+\caption{Costs and running times on random graphs $G(n,0.3)$}\label{tab:gnp03}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rr r rr rrr@{}}
+\toprule
+& & & \multicolumn{2}{c}{approx. algorithm} & \multicolumn{3}{c}{\ALG} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+$n$ & $p$ & $L$ & $f$ & $t$, s & $f$ & $t$, s & rel. gap, \% \\
+\midrule
 \tabin{tables/gnp_p0.3.tex}
-\bottomrule
-\end{tabular}
+\botrule
+\end{tabular*}
 \end{table}
 
-\begin{table}[htbp]
-\centering\footnotesize
-\caption{Costs and running times on random graphs $G(n,0.5)$.}\label{tab:gnp05}
-\algheader{$n$}
+\begin{table}[!ht]
+\centering
+\caption{Costs and running times on random graphs $G(n,0.5)$}\label{tab:gnp05}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rr r rr rrr@{}}
+\toprule
+& & & \multicolumn{2}{c}{approx. algorithm} & \multicolumn{3}{c}{\ALG} \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+$n$ & $p$ & $L$ & $f$ & $t$, s & $f$ & $t$, s & rel. gap, \% \\
+\midrule
 \tabin{tables/gnp_p0.5.tex}
-\bottomrule
-\end{tabular}
+\botrule
+\end{tabular*}
 \end{table}
 
-% header of the real-world graph tables
-\newcommand{\realheader}{%
-\begin{tabular}{lr r rr rrr r}
+\begin{table}[!ht]
+\centering\setlength{\tabcolsep}{3.5pt}
+\caption{Costs and running times on real-world graphs with up to 1222 vertices}\label{tab:realsmall}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lr r rr rrr r@{}}
 \toprule
 & & & \multicolumn{2}{c}{approx. algorithm} & \multicolumn{3}{c}{\ALG} & \\
 \cmidrule(lr){4-5}\cmidrule(lr){6-8}
 graph & $p$ & $L$ & $f$ & $t$, s & $f$ & $t$, s & rel. gap, \% & spectral \\
-\midrule}
-
-\begin{table}[htbp]
-\centering\scriptsize\setlength{\tabcolsep}{5pt}
-\caption{Costs and running times on real-world graphs with up to 1222 vertices.}\label{tab:realsmall}
-\realheader
+\midrule
 \tabin{tables/real_small.tex}
-\bottomrule
-\end{tabular}
+\botrule
+\end{tabular*}
 \end{table}
 
-\begin{table}[htbp]
-\centering\scriptsize\setlength{\tabcolsep}{4.5pt}
-\caption{Costs and running times on real-world graphs with 2708 to $282\,480$ vertices.}\label{tab:realbig}
-\realheader
+\begin{table}[!ht]
+\centering\setlength{\tabcolsep}{3.5pt}
+\caption{Costs and running times on real-world graphs with 2708 to $19\,717$ vertices}\label{tab:realmedium}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lr r rr rrr r@{}}
+\toprule
+& & & \multicolumn{2}{c}{approx. algorithm} & \multicolumn{3}{c}{\ALG} & \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+graph & $p$ & $L$ & $f$ & $t$, s & $f$ & $t$, s & rel. gap, \% & spectral \\
+\midrule
 \tabin{tables/real_medium.tex}
+\botrule
+\end{tabular*}
+\end{table}
+
+\begin{sidewaystable}
+\tablebodyfont\centering
+\caption{Costs and running times on real-world graphs with $33\,227$ to $282\,480$ vertices}\label{tab:reallarge}
+\begin{tabular*}{\textheight}{@{\extracolsep{\fill}}lr r rr rrr r@{}}
+\toprule
+& & & \multicolumn{2}{c}{approx. algorithm} & \multicolumn{3}{c}{\ALG} & \\
+\cmidrule(lr){4-5}\cmidrule(lr){6-8}
+graph & $p$ & $L$ & $f$ & $t$, s & $f$ & $t$, s & rel. gap, \% & spectral \\
 \midrule
 \tabin{tables/real_large.tex}
-\bottomrule
-\end{tabular}
-\end{table}
+\botrule
+\end{tabular*}
+\end{sidewaystable}
+
+\clearpage
+\end{appendices}

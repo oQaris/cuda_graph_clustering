@@ -20,7 +20,7 @@ from matplotlib.ticker import FuncFormatter, MultipleLocator  # noqa: E402
 
 import tables  # noqa: E402
 from instances import GNP_DENSITIES, GNP_SIZES  # noqa: E402
-from plot_time import equals, setup  # noqa: E402
+from plot_time import equals, setup, width  # noqa: E402
 from tables import BOUNDS_FIG_K, aggregate, collect  # noqa: E402
 
 # ключ оценки в tables.collect и подписи в TEXT, цвет (категориальная палитра plot_time.py), тип линии
@@ -50,7 +50,7 @@ def text(key):
 
 def panels(height, nrows=1):
     # строки панелей по nrows, столбец на p; оси x и y общие
-    fig, axes = plt.subplots(nrows, len(GNP_DENSITIES), figsize=(16 / 2.54, height / 2.54), sharex=True, sharey=True,
+    fig, axes = plt.subplots(nrows, len(GNP_DENSITIES), figsize=(width(), height / 2.54), sharex=True, sharey=True,
                              squeeze=False)
     for ax in axes.flat:
         ax.set_xscale('log')

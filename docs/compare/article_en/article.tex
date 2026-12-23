@@ -1,18 +1,16 @@
-\documentclass[11pt,a4paper]{article}
-\usepackage{cmap}
-\usepackage[T1]{fontenc}
-\usepackage[utf8]{inputenc}
-\usepackage[english]{babel}
-\usepackage{amsmath,amssymb,amsthm,mathtools}
-\usepackage[margin=2.2cm]{geometry}
-\usepackage{booktabs,longtable,array,multirow}
-\usepackage{enumitem}
-\usepackage{graphicx}
-\usepackage[labelsep=period]{caption}  % ``Figure 1.'', ``Table 1.''
-\usepackage[hidelinks]{hyperref}
+% Journal of the Operations Research Society of China: class JORSC-jnl.cls and the structure of the journal template.
+% The files for the submission system (one .tex without own macros, Fig1.pdf, ...) are built by
+% docs/compare/make_submission.py; do not edit them by hand.
+\documentclass[pdflatex,sn-mathphys]{JORSC-jnl}
+\usepackage[T1]{fontenc}  % the letter \k{a} in the references
+\usepackage{array}
 
-\theoremstyle{plain}
+\theoremstyle{thmstyleone}
 \newtheorem{proposition}{Proposition}
+
+\raggedbottom
+\usepackage{indentfirst}
+\normalbaroutside  % the class loads the program package, which redefines | in formulas
 
 \newcommand{\CE}{\mathrm{CE}_{\le p}}
 \newcommand{\Mk}{\mathcal{M}_{\le p}}
@@ -20,38 +18,34 @@
 \newcommand{\Nik}{\mathrm{N}^1_p}
 \newcommand{\OPTlp}{\OPT_{\mathrm{LP}}}
 \newcommand{\OPTlpp}{\OPT_{\mathrm{LP+}}}
-% algorithm layout as in [IIM19]: title, input, output, numbered steps (algsteps environment)
-\newcounter{algo}
-% an algorithm is never split across pages: the whole body is in a minipage
-\newenvironment{algo}[1]{\par\medskip\noindent\begin{minipage}{\linewidth}\refstepcounter{algo}%
-  \rule{\linewidth}{0.6pt}\par\noindent\textbf{Algorithm~\thealgo.} #1\par\vspace{-3pt}\noindent
-  \rule{\linewidth}{0.4pt}\par\setlength{\parskip}{1pt}}{\par\vspace{-2pt}\noindent\rule{\linewidth}{0.6pt}%
-  \end{minipage}\par\medskip}
-\newcommand{\algin}[1]{\noindent\textit{Input:} #1\par}
-\newcommand{\algout}[1]{\noindent\textit{Output:} #1\par}
-\newenvironment{algsteps}{\begin{enumerate}[label=\arabic*:,leftmargin=2.2em,nosep]}{\end{enumerate}}
-% table bodies are read with the primitive \input: the LaTeX \input inside tabular breaks \bottomrule
+% table bodies are read with the primitive \input: the LaTeX \input inside tabular breaks \botrule
 \makeatletter\newcommand{\tabin}[1]{\@@input #1 }\makeatother
 \input{tables/numbers}  % numbers from the data, docs/compare/tables.py
 \input{tables/numbers_planted}  % noisy cluster graphs, docs/compare/tables_planted.py
-% Figures and tables of the main text stay exactly where they are in the source (between paragraphs, [H] from the
-% float package) and never split a sentence; appendix tables float on pages of their own.
-\usepackage{float}
-\renewcommand{\topfraction}{0.85}\renewcommand{\bottomfraction}{0.6}\renewcommand{\textfraction}{0.1}
-% graph names with underscores do not hyphenate: let lines with them stretch instead of sticking out
-\setlength{\emergencystretch}{1.5em}
-
-\title{Lower Bounds and a GPU-Accelerated Metaheuristic for the $p$-Cluster Editing Problem}
-\author{S.\,A.~Romanov, A.\,V.~Morshinin, P.\,A.~Borisovsky\\[2pt]
-\small Omsk Department of the Sobolev Institute of Mathematics SB RAS}
-\date{}
 
 \begin{document}
-\maketitle
+\renewcommand{\qedsymbol}{}
+\title[Lower Bounds and a Metaheuristic for $p$-Cluster Editing]{Lower Bounds and a GPU-Accelerated Metaheuristic
+for the $p$-Cluster Editing Problem}
 
-\begin{abstract}
+% TODO (authors): mark the corresponding author with \author*, add e-mails, full names and ORCIDs if desired
+\author[1]{S.\,A. Romanov}\email{[e-mail]}
+
+\author[1]{A.\,V. Morshinin}\email{[e-mail]}
+
+\author[1]{P.\,A. Borisovsky}\email{[e-mail]}
+
+\affil[1]{\orgdiv{Omsk Department}, \orgname{Sobolev Institute of Mathematics SB RAS}, \orgaddress{\city{Omsk}
+\postcode{644099}, \country{Russia}}}
+% TODO (authors): funding in the form ``This work was supported by ... (No. ...)'' or delete the line
+\equalcont{[Funding: This work was supported by \ldots{} (No.~\ldots)]}
+
 \input{sections/abstract}
-\end{abstract}
+
+% TODO (authors): confirm the classification codes
+\pacs[Mathematics Subject Classification]{05C85, 90C27, 90C59}
+
+\maketitle
 
 \input{sections/intro}
 \input{sections/problem}
@@ -59,8 +53,12 @@
 \input{sections/algorithms}
 \input{sections/experiment}
 \input{sections/conclusion}
+
+\backmatter
+
 \input{sections/appendix}
-\clearpage
+
+\input{sections/declarations}
 
 \input{sections/references}
 

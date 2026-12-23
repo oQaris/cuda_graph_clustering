@@ -709,7 +709,7 @@ GRAPH_CITES_EN = dict(
 
 
 def table_graphs(rows):
-    columns = {'ru': 'l p{7.2cm} rr l', 'en': '@{}l >{\\raggedright\\arraybackslash}p{8.2cm} rr l@{}'}[LANG]
+    columns = {'ru': 'l p{7.2cm} rr l', 'en': '@{}l >{\\raggedright\\arraybackslash}p{4.1cm} rr l@{}'}[LANG]
     lines = [f'\\begin{{tabular}}{{{columns}}}', '\\toprule', phrase('graphs_head') + ' \\\\', '\\midrule']
     for group, (names, _) in REAL_GROUPS.items():
         for name in names:
@@ -718,7 +718,8 @@ def table_graphs(rows):
             lines.append(f'{name.replace("_", chr(92) + "_")} & {text} & {num(r.get("n"))} & {num(r.get("m"))} & '
                          f'\\cite{{{cites}}} \\\\')
         lines.append('\\addlinespace')
-    lines = lines[:-1] + ['\\bottomrule', '\\end{tabular}']
+    # \botrule — нижняя линия класса журнала (английская статья)
+    lines = lines[:-1] + [{'ru': '\\bottomrule', 'en': '\\botrule'}[LANG], '\\end{tabular}']
     write('graphs', '\n'.join(lines) + '\n')
 
 

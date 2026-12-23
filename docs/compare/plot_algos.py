@@ -17,7 +17,7 @@ from matplotlib.ticker import FuncFormatter, LogLocator, NullFormatter, NullLoca
 
 import tables  # noqa: E402
 from instances import GNP_DENSITIES, GNP_KS  # noqa: E402
-from plot_time import ALGOS, COLORS, DASHES, equals, setup  # noqa: E402
+from plot_time import ALGOS, COLORS, DASHES, equals, setup, width  # noqa: E402
 from tables import GNP_MAIN, aggregate, collect, gnp_name  # noqa: E402
 
 NAME = 'algos_gnp.pdf'
@@ -31,7 +31,7 @@ def number(v, _=None):
 
 
 def plot(rows):
-    fig, axes = plt.subplots(len(GNP_DENSITIES), len(GNP_KS), figsize=(16 / 2.54, 10.8 / 2.54), sharex=True,
+    fig, axes = plt.subplots(len(GNP_DENSITIES), len(GNP_KS), figsize=(width(), 10.8 / 2.54), sharex=True,
                              sharey='col', squeeze=False)
 
     def excess(p, n, k):

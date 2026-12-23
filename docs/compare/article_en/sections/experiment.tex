@@ -36,9 +36,9 @@ on a random or noisy cluster graph, we consider it to exceed the limit for the s
 $\varepsilon$ on all graphs with at least as many vertices; on real-world graphs, this rule was applied only to $\Nik$. Costs and running times are
 compared on the pairs $(G,p)$ where the algorithm finished within the limit.
 
-\begin{table}[H]
-\centering\footnotesize
-\caption{Real-world graphs.}\label{tab:graphs}
+\begin{table}[!ht]
+\centering
+\caption{Real-world graphs}\label{tab:graphs}
 \input{tables/graphs}
 \end{table}
 
@@ -94,22 +94,22 @@ single pair, but they lower the mean cost on most pairs: tournament size $T=2$ o
 cost on \AblTFiveHigher{}), and random tie-breaking on \AblIndexTiesLower{} pairs (it raises the cost on
 \AblIndexTiesHigher{}). In both cases, the sign test over the pairs rejects equality at level $10^{-6}$.
 
-\begin{table}[H]
-\centering\footnotesize
-\caption{\ALG{} compared with other configurations.}\label{tab:ablation}
-\begin{tabular}{llrrrrrr}
+\begin{table}[!ht]
+\centering
+\caption{\ALG{} compared with other configurations}\label{tab:ablation}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
 \toprule
 configuration & $p$ & pairs & better & worse & cost, \% & iterations & time \\
 \midrule
 \tabin{tables/ablation.tex}
-\bottomrule
-\end{tabular}
+\botrule
+\end{tabular*}
 \end{table}
 
 \subsection{Small graphs with known optimum}\label{sec:exact}
 
 On $G(n,q)$ with $n\le40$, the cost of \ALG{} is compared directly with the optimum (Table~\ref{tab:exact}). In the
-table, columns ``approx.''\ and ``our'' give the costs of the approximation algorithm and of \ALG, and columns ``LP+''
+table, columns ``apx.''\ and ``our'' give the costs of the approximation algorithm and of \ALG, and columns ``LP+''
 and ``sign'' the bounds of
 Propositions~\ref{pr:lpplus} and~\ref{pr:sign}; a dash means that the optimum was not found on at least one graph. The
 optimum was found for \ExactKnown{} of the \ExactPairs{} pairs $(G,p)$. On these pairs, \ALG{} found it in
@@ -119,19 +119,19 @@ with $p\ge4$ never found it. The largest ratio of cost to optimum is \ExactCswMa
 and \ExactIinMax{} for $\Nik$ with $p\ge4$. The largest of the four lower bounds is at least \ExactLbRatioMin{} of the
 optimum.
 
-\begin{table}[H]
-\centering\footnotesize\setlength{\tabcolsep}{2.4pt}
-\caption{Optimum, costs, and lower bounds on small random graphs.}\label{tab:exact}
-\begin{tabular}{rr rrrrr rrrrr rrrrr}
+\begin{table}[!ht]
+\centering\setlength{\tabcolsep}{2.4pt}
+\caption{Optimum, costs, and lower bounds on small random graphs}\label{tab:exact}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rr rrrrr rrrrr rrrrr@{}}
 \toprule
 & & \multicolumn{5}{c}{$q=0.1$} & \multicolumn{5}{c}{$q=0.3$} & \multicolumn{5}{c}{$q=0.5$} \\
 \cmidrule(lr){3-7}\cmidrule(lr){8-12}\cmidrule(lr){13-17}
-$n$ & $p$ & OPT & approx. & our & LP+ & sign & OPT & approx. & our & LP+ & sign & OPT & approx. & our & LP+ &
+$n$ & $p$ & OPT & apx. & our & LP+ & sign & OPT & apx. & our & LP+ & sign & OPT & apx. & our & LP+ &
 sign \\
 \midrule
 \tabin{tables/exact.tex}
-\bottomrule
-\end{tabular}
+\botrule
+\end{tabular*}
 \end{table}
 
 \subsection{Lower bounds}\label{sec:exp-bounds}
@@ -140,10 +140,10 @@ For $G(n,q)$ with $p=\BoundsFigK$, Fig.~\ref{fig:bounds} shows the ratio of each
 averaged over the \Graphs{} graphs with the same $n$ and $q$. Table~\ref{tab:boundsreal} lists the four bounds on
 real-world graphs with up to 1222 vertices.
 
-\begin{figure}[H]
+\begin{figure}[!ht]
 \centering
 \includegraphics{figures/bounds_gnp.pdf}
-\caption{Ratio of the lower bounds to the cost of \ALG{} on $G(n,q)$, $p=\BoundsFigK$.}\label{fig:bounds}
+\caption{Ratio of the lower bounds to the cost of \ALG{} on $G(n,q)$, $p=\BoundsFigK$}\label{fig:bounds}
 \end{figure}
 
 On $G(n,q)$ with 200 or more vertices, the sign matrix bound is the largest computed bound on every pair $(G,p)$. For
@@ -173,11 +173,11 @@ $f_{\mathrm{pl}}$ and three lower bounds, in percent of $f_{\mathrm{pl}}$: the s
 bound with $z=0$, and the $P_3$ packing bound. For $c=2$, the sign matrix bound with tuned $z$ equals $f_{\mathrm{pl}}$;
 this zero difference is drawn on the lower edge of the panel.
 
-\begin{figure}[H]
+\begin{figure}[!ht]
 \centering
 \includegraphics{figures/planted.pdf}
 \caption{Difference between the planted partition cost and the lower bounds on noisy cluster graphs,
-$p=c$.}\label{fig:planted}
+$p=c$}\label{fig:planted}
 \end{figure}
 
 Hence \ALG{} found the optimum on all \PlantedOptProved{} graphs with $c=2$ and $n\ge1000$. Only the sign matrix bound
@@ -200,11 +200,11 @@ Costs and running times on $G(n,q)$ with $n\ge100$ are given in Tables~\ref{tab:
 Figure~\ref{fig:algos} shows by what percentage the cost of the approximation algorithm exceeds that of \ALG, and
 Fig.~\ref{fig:time} the ratio of the running time of the approximation algorithm to that of \ALG. Points are missing where the approximation algorithm exceeded the time limit.
 
-\begin{figure}[H]
+\begin{figure}[!ht]
 \centering
 \includegraphics{figures/algos_gnp.pdf}
 \caption{Excess of the approximation algorithm's cost over the cost of \ALG{} on $G(n,q)$, in
-percent.}\label{fig:algos}
+percent}\label{fig:algos}
 \end{figure}
 
 The relative gap of \ALG{} is \GapPctGnpMin\nobreakdash--\GapPctGnpMax\,\% for $n\ge200$ and
@@ -223,10 +223,10 @@ significantly higher than that of \ALG{} on all \GnpLsThreePairs{} graphs, by
 from that of \ALG{} by \GnpLsTwoDiffMin{} to \GnpLsTwoDiffMax\,\%. The CSW cost is significantly higher on \GnpLsTwoWorseSig{} of
 the \GnpLsTwoPairs{} graphs and significantly lower on \GnpLsTwoBetterSig{}.
 
-\begin{figure}[H]
+\begin{figure}[!ht]
 \centering
 \includegraphics{figures/time_gnp.pdf}
-\caption{Ratio of the running time of the approximation algorithm to that of \ALG{} on $G(n,q)$.}\label{fig:time}
+\caption{Ratio of the running time of the approximation algorithm to that of \ALG{} on $G(n,q)$}\label{fig:time}
 \end{figure}
 
 Algorithm $\Nik$ finished within the time limit on graphs with up to \MaxNIinFour{} vertices for $p=4$ and up to
@@ -236,7 +236,7 @@ Algorithm $\Nik$ finished within the time limit on graphs with up to \MaxNIinFou
 
 \subsection{Real-world graphs}\label{sec:real}
 
-Results on real-world graphs are given in Tables~\ref{tab:realsmall} and~\ref{tab:realbig}. On graphs with 2708 or more
+Results on real-world graphs are given in Tables~\ref{tab:realsmall}--\ref{tab:reallarge}. On graphs with 2708 or more
 vertices, the relative gap of \ALG{} is at most \RealGapPctMax\,\%. This value alone says little about the quality of solutions:
 in every solution, at least $B_p(n)$ vertex pairs lie within clusters, and here $B_p(n)$ exceeds $m$ by a factor of
 \RealPairEdgeMin\nobreakdash--\RealPairEdgeMax, so most of the cost is unavoidable. We therefore also compare the gaps $f-L$ of different
@@ -284,18 +284,18 @@ higher (worse) than for $\delta=0.4$; significance is determined as in Section~\
 correction over all pairs for the given $\delta$. Column ``change'' gives the median change of the gap $f-L$ relative to
 $\delta=0.4$, in percent, and column ``$I_{\max}$'' the percentage of runs stopped after $I_{\max}=100$ iterations.
 
-\begin{table}[H]
-\centering\footnotesize
-\caption{Smaller values of $\delta$ compared with $\delta=0.4$.}\label{tab:delta}
-\begin{tabular}{lrr rrr rrr rrr}
+\begin{table}[!ht]
+\centering\setlength{\tabcolsep}{3pt}
+\caption{Smaller values of $\delta$ compared with $\delta=0.4$}\label{tab:delta}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr rrr rrr rrr@{}}
 \toprule
 & & & \multicolumn{3}{c}{$\delta=0.05$} & \multicolumn{3}{c}{$\delta=0.1$} & \multicolumn{3}{c}{$\delta=0.2$} \\
 \cmidrule(lr){4-6}\cmidrule(lr){7-9}\cmidrule(lr){10-12}
 graphs & $p$ & pairs & b/w & change & $I_{\max}$ & b/w & change & $I_{\max}$ & b/w & change & $I_{\max}$ \\
 \midrule
 \tabin{tables/delta.tex}
-\bottomrule
-\end{tabular}
+\botrule
+\end{tabular*}
 \end{table}
 
 No single value is best for all graphs. On road and transit graphs, each of the smaller values is significantly better

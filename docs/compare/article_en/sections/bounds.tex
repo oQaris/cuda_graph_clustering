@@ -5,10 +5,10 @@ $\OPT\ge L>0$, the cost exceeds the optimum by a factor of at most $f/L$. Since 
 may be rounded up. This section describes four lower bounds; their properties are summarized in
 Table~\ref{tab:boundlist}.
 
-\begin{table}[H]
-\centering\small
-\caption{Lower bounds on the optimum. $\Delta_G$ denotes the maximum vertex degree of $G$.}\label{tab:boundlist}
-\begin{tabular}{@{}lc>{\raggedright\arraybackslash}p{9cm}@{}}
+\begin{table}[!ht]
+\centering
+\caption{Lower bounds on the optimum. $\Delta_G$ denotes the maximum vertex degree of $G$}\label{tab:boundlist}
+\begin{tabular}{@{}lc>{\raggedright\arraybackslash}p{7.2cm}@{}}
 \toprule
 bound & depends on $p$ & computation \\
 \midrule
@@ -16,7 +16,7 @@ vertex subset & yes & $O((n+m)\log n)$ \\
 $P_3$ packing & no & $O(m\Delta_G)$ \\
 LP+ & yes & a linear program with $\binom n2$ variables; finding violated inequalities takes $O(n^{p+1})$ per iteration \\
 sign matrix & yes & tuning a diagonal shift by the Burer--Monteiro method and computing the smallest eigenvalue of an $n\times n$ matrix \\
-\bottomrule
+\botrule
 \end{tabular}
 \end{table}
 
@@ -100,10 +100,11 @@ The inequality $\OPT\ge\OPTlpp$ holds because LP+ is a relaxation of the ILP. LP
 LP, so $\OPTlpp\ge\OPTlp$. Let $x$ be a feasible solution of LP+, $y_{ij}=1-x_{ij}$, $U\in\mathcal U$, and let $E(U)$
 be the edge set of $G[U]$. All terms of the objective~\eqref{eq:ilp-obj} are nonnegative, so its value at $x$ is at
 least the sum of the terms over pairs of vertices of $U$:
-\[
+\begin{align*}
   \sum_{ij\in E(U)}(1-y_{ij})+\sum_{\substack{\{i,j\}\subseteq U\\ ij\notin E}}y_{ij}
-  =e(U)-2\sum_{ij\in E(U)}y_{ij}+\sum_{\substack{\{i,j\}\subseteq U\\ i\ne j}}y_{ij}\ge e(U)-2e(U)+B_p(|U|),
-\]
+  &=e(U)-2\sum_{ij\in E(U)}y_{ij}+\sum_{\substack{\{i,j\}\subseteq U\\ i\ne j}}y_{ij}\\
+  &\ge e(U)-2e(U)+B_p(|U|),
+\end{align*}
 because $y_{ij}\le1$ and, by~\eqref{eq:subset} with $S=U$, the sum of $y_{ij}$ over pairs of vertices of $U$ is at
 least $B_p(|U|)$.
 \end{proof}

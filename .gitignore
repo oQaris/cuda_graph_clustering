@@ -5,3 +5,5 @@ data/real/
 data/Tags_*.json
 data/compare/
 __pycache__/
+docs/compare/article_en_submission/
+docs/compare/article_en_submission.zip

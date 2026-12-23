@@ -21,7 +21,7 @@ import instances  # noqa: E402
 import plot_bounds  # noqa: E402
 import tables  # noqa: E402
 import tables_planted  # noqa: E402
-from plot_time import symbol  # noqa: E402
+from plot_time import symbol, width  # noqa: E402
 
 NAME = 'planted.pdf'
 SIZES = (1000, 5000)
@@ -48,7 +48,7 @@ def plot(rows):
     sel = [r for r in tables_planted.planted_rows(rows) if r['n'] in SIZES]
     assert all(tables_planted.lb_final(r) and r['pbils_fmin'] == r['pbils_fmax'] == r['f_pl'] for r in sel)
     clusters = instances.PLANTED_CLUSTERS
-    fig, axes = plt.subplots(len(SIZES), len(clusters), figsize=(16 / 2.54, 10.4 / 2.54), sharex=True, sharey=True)
+    fig, axes = plt.subplots(len(SIZES), len(clusters), figsize=(width(), 10.4 / 2.54), sharex=True, sharey=True)
     text = TEXT[tables.LANG]
     for row, n in zip(axes, SIZES):
         for ax, c in zip(row, clusters):
