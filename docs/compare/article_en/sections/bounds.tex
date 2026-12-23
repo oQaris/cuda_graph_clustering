@@ -139,7 +139,7 @@ implies
   \OPT\ge\min_{1\le t\le p}\bigl(B_t(n)-m+2(t-1)\bigr).
 \end{equation}
 This bound exceeds~\eqref{eq:edges} by at most $2(p-1)$ and is not used in the experiments. The next bound accounts for
-edges between clusters on any graph. It is expressed in terms of the sign matrix $J=\mathbf 1\mathbf 1^\top-I-2A$. The
+edges between clusters on any graph. It is expressed in terms of the Seidel's signed adjacency matrix $J=\mathbf 1\mathbf 1^\top-I-2A$. The
 diagonal of $J$ is zero, and for $u\ne v$ the entry $J_{uv}$ equals $-1$ if $uv\in E$ and $1$ if $uv\notin E$.
 
 \begin{proposition}[sign matrix bound]\label{pr:sign}
@@ -154,7 +154,7 @@ Let $M=M(V_1,\dots,V_p)\in\Mk(V)$ be an arbitrary solution. We express its cost 
 $\operatorname{tr}(JY)$, where $Y$ is a positive semidefinite matrix determined by $M$, and then bound this trace from
 below by a quantity that does not depend on~$M$.
 
-\emph{The cost in terms of $J$.} Let $\chi$ be the $n\times n$ matrix with $\chi_{uv}=1$ if $u$ and $v$ are in the same
+Let $\chi$ be the $n\times n$ matrix with $\chi_{uv}=1$ if $u$ and $v$ are in the same
 cluster of $M$ (in particular, $\chi_{vv}=1$) and $\chi_{uv}=0$ otherwise. For $u\ne v$, the number
 $A_{uv}+\chi_{uv}J_{uv}$ equals $1-\chi_{uv}$ if $uv\in E$ and $\chi_{uv}$ if $uv\notin E$. In both cases it is~1 if
 the pair $uv$ is edited and~0 otherwise. Hence
@@ -162,18 +162,16 @@ the pair $uv$ is edited and~0 otherwise. Hence
   \rho(G,M)=\sum_{u<v}\bigl(A_{uv}+\chi_{uv}J_{uv}\bigr)=m+\sum_{u<v}\chi_{uv}J_{uv}.
 \end{equation}
 
-\emph{The matrix $Y$.} Set $Y=(p\chi-\mathbf 1\mathbf 1^\top)/(p-1)$. Then $Y_{uv}=1$ if $u$ and $v$ are in the same
+Set $Y=(p\chi-\mathbf 1\mathbf 1^\top)/(p-1)$. Then $Y_{uv}=1$ if $u$ and $v$ are in the same
 cluster and $Y_{uv}=-1/(p-1)$ otherwise; in particular, $Y_{vv}=1$. The matrix $Y$ is positive semidefinite: for every
 $x\in\mathbb R^n$,
 \[
   (p-1)\,x^\top Yx=p\,x^\top\chi x-(\mathbf 1^\top x)^2
   =p\sum_{i=1}^p\Bigl(\sum_{v\in V_i}x_v\Bigr)^{\!2}-\Bigl(\sum_{i=1}^p\sum_{v\in V_i}x_v\Bigr)^{\!2}\ge0
 \]
-by the Cauchy--Schwarz inequality. (Geometrically, $Y$ is the Gram matrix of unit vectors pointing from the center of a
-regular simplex with $p$ vertices to its vertices, where all graph vertices of $V_i$ are mapped to the $i$th vertex of
-the simplex~\cite{FJ97}.)
+by the Cauchy--Schwarz inequality.
 
-\emph{The cost in terms of $Y$.} Substitute $\chi_{uv}=\bigl(1+(p-1)Y_{uv}\bigr)/p$ into~\eqref{eq:rho-chi}:
+Substitute $\chi_{uv}=\bigl(1+(p-1)Y_{uv}\bigr)/p$ into~\eqref{eq:rho-chi}:
 \[
   \rho(G,M)=m+\frac1p\sum_{u<v}J_{uv}+\frac{p-1}p\sum_{u<v}J_{uv}Y_{uv}.
 \]
@@ -185,11 +183,12 @@ are symmetric and $J$ has zero diagonal, so $\sum_{u<v}J_{uv}Y_{uv}=\frac12\sum_
   \rho(G,M)=\rho_0+\frac{p-1}{2p}\operatorname{tr}(JY).
 \end{equation}
 
-\emph{A lower bound on the trace.} Let $X=J+\operatorname{Diag}(z)$. Since $Y_{vv}=1$ for all $v$, we have
+Let $X=J+\operatorname{Diag}(z)$. Since $Y_{vv}=1$ for all $v$, we have
 $\operatorname{tr}\bigl(\operatorname{Diag}(z)\,Y\bigr)=\sum_vz_v$, and hence
-$\operatorname{tr}(JY)=\operatorname{tr}(XY)-\sum_vz_v$. Let $\xi_1,\dots,\xi_n$ be an orthonormal basis of
-$\mathbb R^n$ in which $\xi_i$ is an eigenvector of $X$ with eigenvalue $\lambda_i(X)$. Then
-$X=\sum_i\lambda_i(X)\,\xi_i\xi_i^\top$ and
+$\operatorname{tr}(JY)= \operatorname{tr}((X-Diag(z))Y) = \operatorname{tr}(XY)-\sum_vz_v$. 
+$X$ is a symmetric matrix, so there exists an orthonormal basis 
+ $\xi_1,\dots,\xi_n$ of $\mathbb R^n$ in which $\xi_i$ is an eigenvector of $X$ with eigenvalue $\lambda_i(X)$. 
+Accordingly, the spectral decomposition is $X=\sum_i\lambda_i(X)\,\xi_i\xi_i^\top$ and
 \[
   \operatorname{tr}(XY)=\sum_{i=1}^n\lambda_i(X)\,\xi_i^\top Y\xi_i\ge\lambda_1(X)\sum_{i=1}^n\xi_i^\top Y\xi_i
   =\lambda_1(X)\operatorname{tr}Y=n\,\lambda_1(X).
@@ -198,7 +197,7 @@ The inequality holds because $\lambda_i(X)\ge\lambda_1(X)$ and, since $Y$ is pos
 $\xi_i^\top Y\xi_i\ge0$. The next equality holds because the trace of $Y$ is the sum of $\xi_i^\top Y\xi_i$ over any
 orthonormal basis, and the last one because all $n$ diagonal entries of $Y$ are equal to~1.
 
-\emph{Combining the two parts.} We have shown that $\operatorname{tr}(JY)\ge n\lambda_1(X)-\sum_vz_v$. Together
+We have shown that $\operatorname{tr}(JY)\ge n\lambda_1(X)-\sum_vz_v$. Together
 with~\eqref{eq:rho-trace}, this gives
 \[
   \rho(G,M)\ge\rho_0+\frac{p-1}{2p}\Bigl(n\,\lambda_1(X)-\sum_{v=1}^nz_v\Bigr).
