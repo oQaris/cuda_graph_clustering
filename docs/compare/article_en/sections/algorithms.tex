@@ -77,10 +77,10 @@ experiments, we therefore use CSW for $p=2$, A3 for $p=3$, and $\Nik$ for $p\ge4
 
 \subsection{Algorithm \ALG{}}\label{sec:alg}
 
-Algorithm \ALG{} adds a ``go with the winners'' step to the GPU implementation~\cite{BR26} of the population-based
-iterated local search algorithm PBILS~\cite{Mor}. It maintains a population of $N_{\mathrm{pop}}$ solutions. In the
-initial population, every vertex of every solution is assigned to one of $p$ clusters uniformly at random. The best
-solution found so far is called the incumbent. Each iteration consists of four steps.
+Algorithm \ALG{} extends the population-based iterated local search algorithm PBILS~\cite{Mor} with a ``go with the
+winners'' step. It maintains a population of $N_{\mathrm{pop}}$ solutions. In the initial population, every vertex of
+every solution is assigned to one of $p$ clusters uniformly at random. The best solution found so far is called the
+incumbent. Each iteration consists of four steps.
 \begin{enumerate}[1.]
 \item Tournament selection~\cite{MG95} is repeated $N_{\mathrm{pop}}$ times: $T$ random solutions are drawn from the
 population, and the one with the smallest cost is selected.

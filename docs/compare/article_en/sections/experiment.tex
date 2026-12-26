@@ -83,9 +83,10 @@ the mean on every instance. The intervals and tests account for the randomness o
 \subsection{Effect of the ``go with the winners'' step}\label{sec:ablation}
 
 We compared \ALG{} with two algorithms: \ALG{} without step~3 (``go with the winners'', Section~\ref{sec:alg}) and
-PBILS~\cite{BR26}, which also has no such step, breaks ties between moves by vertex index, and uses $T=5$. Both were run
-30 times on each instance in which $G$ is a random graph with 1000 or more vertices or a real-world graph with up to
-$50\,405$ vertices.
+PBILS~\cite{Mor}. PBILS was run in the GPU implementation of~\cite{BR26}, which uses the random perturbation of step~4
+instead of the greedy perturbation of~\cite{Mor}, breaks ties between moves by vertex index, and sets $T=5$. Both
+algorithms were run 30 times on each instance in which $G$ is a random graph with 1000 or more vertices or a real-world
+graph with up to $50\,405$ vertices.
 
 In Table~\ref{tab:ablation}, column ``b/w'' gives the number of instances on which \ALG{} is significantly better and the
 number on which it is significantly worse. Significantly better (worse) means that its mean cost is lower (higher) and
@@ -93,7 +94,7 @@ the two-sided Mann--Whitney test rejects equality at level $0.05$ after the Holm
 ``cost, \%'' gives the median excess of the mean cost of the other algorithm over that of \ALG{}. Columns ``iter.''\ and ``time'' give the ratios of the mean number of iterations and of the mean running time of the
 other algorithm to those of \ALG{} (geometric means over the instances).
 
-\ALG{} is significantly better than PBILS~\cite{BR26} on \AblBRBetter{} of the \AblBRPairs{} instances and significantly
+\ALG{} is significantly better than PBILS on \AblBRBetter{} of the \AblBRPairs{} instances and significantly
 worse on none. For $p\ge3$, this is mainly the effect of step~3. Without it, the solutions are significantly worse on
 \AblNoGwwBetter{} instances, almost all of which have $p\ge3$. For $p=2$, the improvement over PBILS is smaller, and
 step~3 alone rarely gives a significant difference. Step~3 leaves the time per iteration almost unchanged, but the
@@ -104,7 +105,7 @@ incumbent keeps improving for more iterations.
 \caption{\ALG{} compared with PBILS and with \ALG{} without step~3}\label{tab:ablation}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rr rrrr rrrr@{}}
 \toprule
-& & \multicolumn{4}{c}{vs PBILS~\cite{BR26}} & \multicolumn{4}{c}{vs \ALG{} without step~3} \\
+& & \multicolumn{4}{c}{vs PBILS~\cite{Mor}} & \multicolumn{4}{c}{vs \ALG{} without step~3} \\
 \cmidrule(lr){3-6}\cmidrule(lr){7-10}
 $p$ & instances & b/w & cost, \% & iter. & time & b/w & cost, \% & iter. & time \\
 \midrule
