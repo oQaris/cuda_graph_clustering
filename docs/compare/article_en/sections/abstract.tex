@@ -1,12 +1,12 @@
-\abstract{\unboldmath We consider the problem of partitioning the vertices of a graph into at most $p$ clusters to
-minimize the number of edges between clusters plus the number of non-adjacent vertex pairs within clusters. We propose
-\ALG, a GPU algorithm that extends the population-based iterated local search PBILS with a ``go with the winners'' step,
-which replaces the worst solutions with copies of the best ones and significantly improves the results on most instances
-tested. We assess solutions by lower bounds on the optimum, including a spectral bound and a linear relaxation with
-clique inequalities, and compare them with those of approximation algorithms on random, noisy cluster, and real-world
-graphs with up to $282\,480$ vertices. On large random graphs, \ALG{} finds significantly better solutions than the
-approximation algorithms for three or more clusters. On large random and noisy cluster graphs, it is several times
-faster than our GPU versions of those with local search. Its solutions on large noisy cluster graphs are provably
-optimal or close to optimal. On road and transit graphs, these algorithms and spectral bisection find better solutions.}
+\abstract{\unboldmath We partition the vertices of a graph into at most $p$ clusters to minimize the number of edges
+between clusters plus the number of non-adjacent pairs within clusters. We propose \ALG, a GPU algorithm that extends
+the population-based iterated local search PBILS with a ``go with the winners'' step, which replaces the worst solutions
+with copies of the best ones and significantly improves the results on most instances tested. We assess solutions by
+lower bounds on the optimum, including spectral and linear programming bounds, and compare them with those of
+approximation algorithms on random, noisy cluster, and real-world graphs with up to $282\,480$ vertices. On large random
+graphs, \ALG{} finds significantly better solutions than the approximation algorithms for three or more clusters. On
+large random and noisy cluster graphs, it is several times faster than our GPU versions of those with local search. Its
+solutions on large noisy cluster graphs are provably optimal or close to optimal. On road and transit graphs, these
+algorithms and spectral bisection find better solutions.}
 
 \keywords{cluster editing, correlation clustering, lower bounds, approximation algorithms, iterated local search, GPU}
