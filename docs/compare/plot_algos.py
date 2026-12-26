@@ -62,7 +62,7 @@ def plot(rows):
             ax.yaxis.set_minor_locator(NullLocator())
             ax.yaxis.set_minor_formatter(NullFormatter())
         ax.yaxis.set_major_formatter(FuncFormatter(number))
-        ax.set_title(f'{ALGOS[k]}, {equals("clusters", k)}', fontsize=8)
+        ax.set_title(f'{ALGOS[tables.LANG][k]}, {equals("clusters", k)}', fontsize=8)
         axes[-1, j].set_xlabel('$n$')
     for i, p in enumerate(GNP_DENSITIES):
         axes[i, 0].set_ylabel(equals('density', p))

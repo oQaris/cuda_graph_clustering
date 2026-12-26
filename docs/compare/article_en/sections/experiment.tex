@@ -15,26 +15,35 @@ problem with $p=c$. The clusters of the original graph are called the planted pa
 equals the number of flipped pairs and is an upper bound on the optimum: $\OPT\le f_{\mathrm{pl}}$.
 
 The real-world graphs are listed in Table~\ref{tab:graphs}. On graphs with up to $19\,717$ vertices, we solved the
-problem for $p=2,3,5$; on larger graphs, for $p=2,3$. Most of the graphs are taken from the cited publications and
-the data sets that accompany them. We built the remaining graphs from open data. The vertices of
-runet\_as are autonomous systems of organizations registered in Russia; two of them are adjacent if the CAIDA AS
-Relationships Dataset of October 2026 lists a relationship between them, inferred as described in~\cite{Luc13}. The osm graphs were built from OpenStreetMap data of October 2026 (\copyright~OpenStreetMap
-contributors) with the road filters of the OSMnx library~\cite{Boe17}. In gtfs\_spb and gtfs\_moscow, consecutive stops
-of a trip are adjacent, as in~\cite{KWD18}; the schedules are taken from the Mobility Database (feeds mdb-1186 and
-mdb-3226). The graph ruwiki\_clickstream was built from the clickstream data of the Russian Wikipedia for September 2026;
-in~\cite{GLY23}, networks of articles were built from such data of the English Wikipedia. We refer to the osm, gtfs, and city\_roads graphs as road and transit graphs. All graphs were converted to simple
-graphs: edge directions were ignored, multiple edges were merged, and loops were removed.
+problem for $p=2,3,5$; on larger graphs, for $p=2,3$. Most of the graphs are taken from the cited publications and the
+data sets that accompany them. We built the remaining graphs from open data. The vertices of runet\_as are autonomous
+systems of organizations registered in Russia; two of them are adjacent if the CAIDA AS Relationships Dataset of October
+2026 lists a relationship between them, inferred as described in~\cite{Luc13}. The osm graphs were built from
+OpenStreetMap data of October 2026 (\copyright~OpenStreetMap contributors) with the road filters of the OSMnx
+library~\cite{Boe17}. In gtfs\_spb and gtfs\_moscow, consecutive stops of a trip are adjacent, as in~\cite{KWD18}; the
+schedules are taken from the Mobility Database (feeds mdb-1186 and mdb-3226). The graph ruwiki\_clickstream was built
+from the clickstream data of the Russian wikipedia for September 2026; in~\cite{GLY23}, networks of articles were built
+from such data of the English wikipedia. We refer to the osm, gtfs, and city\_roads graphs as road and transit graphs.
+All graphs were converted to simple graphs: edge directions were ignored, multiple edges were merged, and loops were
+removed.
+
+We compare \ALG{} with the approximation algorithms of Section~\ref{sec:approx}: CSW for $p=2$, A3 for $p=3$, and $\Nik$
+for $p\ge4$. On real-world graphs with $p=2$, we also consider spectral bisection~\cite{PSL90}. It sorts the vertices of
+the largest connected component $C$ by their entries in the eigenvector of the Laplacian matrix of $C$ corresponding to
+the second smallest eigenvalue. The first $\min\{\lfloor n/2\rfloor,|C|\}$ of them form one part, and the rest of the
+component forms the second part. The remaining components, in decreasing order of size, are each added to the currently
+smaller part.
 
 \ALG{} was run with population size $N_{\mathrm{pop}}=128$, tournament size $T=2$, perturbation probability
 $\delta=0.4$, and replacement fraction $g=0.1$; it stopped after $E_s=6$ iterations without improving the incumbent,
 after $I_{\max}=100$ iterations, or after the iteration during which the running time reached 3600~s. The value
 $\delta=0.4$ is taken from~\cite{BR26} and was not tuned on the test graphs; other values are considered in
-Section~\ref{sec:delta}. On each pair $(G,p)$, \ALG{} was run 30 times with different random seeds. For each $p$, it
-is compared with the approximation algorithm chosen in Section~\ref{sec:approx}. These algorithms are deterministic, and their running times are averaged over 10 runs. Each
-run of an approximation algorithm was limited to 600~s. If an algorithm exceeded the limit
-on a random or noisy cluster graph, we consider it to exceed the limit for the same $p$ and the same $q$ or
-$\varepsilon$ on all graphs with at least as many vertices; on real-world graphs, this rule was applied only to $\Nik$. Costs and running times are
-compared on the pairs $(G,p)$ where the algorithm finished within the limit.
+Section~\ref{sec:delta}. On each instance $(G,p)$, \ALG{} was run 30 times with different random seeds. The other
+algorithms are deterministic; the running times of the approximation algorithms are averaged over 10 runs, each limited
+to 600~s. If an algorithm exceeded the limit on a random or noisy cluster graph, we consider it to exceed the limit for
+the same $p$ and the same $q$ or $\varepsilon$ on all graphs with at least as many vertices; on real-world graphs, this
+rule was applied only to $\Nik$. Costs and running times are compared on the instances where the approximation algorithm
+finished within the limit.
 
 \begin{table}[!ht]
 \centering
@@ -42,11 +51,12 @@ compared on the pairs $(G,p)$ where the algorithm finished within the limit.
 \input{tables/graphs}
 \end{table}
 
-All algorithms, except spectral bisection (Section~\ref{sec:real}), were run on a single NVIDIA Tesla V100 GPU (32~GB). The lower bounds were computed on an Intel Xeon
-Silver 4210 CPU. LP+ was solved only on graphs with at most 120 vertices, in all cases to optimality. The $P_3$ packing
-bound was not computed on real-world graphs with $142\,257$ or more vertices: it never exceeds $m/2$, which is smaller
-than bound~\eqref{eq:edges} there. On graphs with up to 40 vertices, the optimum was sought by our branch-and-bound
-implementation with a time limit of 3600~s.
+\ALG{} and the approximation algorithms were run on a single NVIDIA Tesla V100 GPU (32~GB). Spectral bisection was run
+on a CPU, and we report only its costs. The lower bounds were computed on an Intel Xeon Silver 4210 CPU. LP+ was solved
+only on graphs with at most 120 vertices, in all cases to optimality. The $P_3$ packing bound was not computed on
+real-world graphs with $142\,257$ or more vertices: it never exceeds $m/2$, which is smaller than bound~\eqref{eq:edges}
+there. On graphs with up to 40 vertices, the optimum was sought by our branch-and-bound implementation with a time limit
+of 3600~s.
 
 The eigenvalues in the sign matrix bound were computed by dense eigendecomposition for $n\le4000$ and by iterative
 methods from SciPy~\cite{Vir20} for larger $n$. The validity of each bound with tuned $z$ was verified separately. Let
@@ -58,48 +68,45 @@ $X-\sigma I-\mathbf 1\mathbf 1^\top$, which differs from $X-\sigma I$ by a matri
 reported below.
 
 We denote by $f$ the cost of the solution found by an algorithm; for \ALG, $f$ is the mean over 30 runs. We denote by
-$L$ the largest of the lower bounds of Section~\ref{sec:bounds} computed for the pair $(G,p)$, with $L=\OPT$ when the
+$L$ the largest of the lower bounds of Section~\ref{sec:bounds} computed for the instance, with $L=\OPT$ when the
 optimum is known. We call $f-L$ the gap and $(f-L)/L$, expressed in percent, the relative gap: the cost exceeds the
 optimum by at most this percentage. Ranges and counts in the text are computed over individual graphs, whereas tables and figures for random
 and noisy cluster graphs show means over the \Graphs{} graphs with the same parameters. Range endpoints given in the
 text are rounded outward.
 
-A difference between the cost of a deterministic algorithm and the costs of \ALG{} on a pair $(G,p)$ is called
+A difference between the cost of a deterministic algorithm and the costs of \ALG{} on an instance is called
 significant if the two-sided Wilcoxon signed-rank test over the 30 runs rejects equality at level $0.05$. For each
-statement in the text, the Holm correction is applied over all pairs covered by the statement. The 95\,\% bootstrap
+statement in the text, the Holm correction is applied over all instances covered by the statement. The 95\,\% bootstrap
 confidence intervals ($10^4$ resamples of the runs) of the mean costs of \ALG{} lie within $\pm\PbilsCostHalfMax\,\%$ of
-the mean on every pair. The intervals and tests account for the randomness of \ALG, not for the choice of graphs.
+the mean on every instance. The intervals and tests account for the randomness of \ALG, not for the choice of graphs.
 
-\subsection{Effect of the modifications}\label{sec:ablation}
+\subsection{Effect of the ``go with the winners'' step}\label{sec:ablation}
 
-To measure the effect of the three modifications of Section~\ref{sec:alg}, we ran four more configurations with the
-same seeds: PBILS~\cite{BR26} ($T=5$, no step~3, ties broken by vertex index) and the configurations of
-\ALG{} with one modification removed ($T=5$; without step~3; ties broken by vertex index). They were run on all pairs
-$(G,p)$ where $G$ is a random graph with 1000 or more vertices or a real-world graph with up to $50\,405$ vertices.
+We compared \ALG{} with two algorithms: \ALG{} without step~3 (``go with the winners'', Section~\ref{sec:alg}) and
+PBILS~\cite{BR26}, which also has no such step, breaks ties between moves by vertex index, and uses $T=5$. Both were run
+30 times on each instance in which $G$ is a random graph with 1000 or more vertices or a real-world graph with up to
+$50\,405$ vertices.
 
-Table~\ref{tab:ablation} compares \ALG{} with each of these configurations. A pair is counted in column ``better''
-(``worse'') if the mean cost of \ALG{} is lower (higher) and the two-sided Mann--Whitney test of the two samples of 30
-costs rejects equality at level $0.05$ after the Holm correction over all pairs on which the two configurations are
-compared. Column ``cost, \%'' gives the median excess of the mean cost of the other configuration
-over that of \ALG{}, in percent. Columns ``iterations'' and ``time'' give the ratios of
-the mean number of iterations and of the mean running time of the other configuration to those of \ALG{} (geometric
-means over the pairs). On \AblIndexTiesIdentical{} pairs with graphs of more than $32\,767$ vertices, random
-tie-breaking is not used, and these pairs are excluded from the comparison with ties broken by vertex index.
+In Table~\ref{tab:ablation}, column ``b/w'' gives the number of instances on which \ALG{} is significantly better and the
+number on which it is significantly worse. Significantly better (worse) means that its mean cost is lower (higher) and
+the two-sided Mann--Whitney test rejects equality at level $0.05$ after the Holm correction over all instances. Column
+``cost, \%'' gives the median excess of the mean cost of the other algorithm over that of \ALG{}. Columns ``iter.''\ and ``time'' give the ratios of the mean number of iterations and of the mean running time of the
+other algorithm to those of \ALG{} (geometric means over the instances).
 
-\ALG{} is significantly better than PBILS~\cite{BR26} on \AblBRBetter{} of the \AblBRPairs{} pairs and
-significantly worse on none. Step~3 has the largest effect: without it, the solutions are significantly worse on
-\AblNoGwwBetter{} pairs, almost all with $p\ge3$. This step leaves the time per iteration almost unchanged, but the
-incumbent keeps improving for more iterations. The other two modifications rarely give a significant difference on a
-single pair, but they lower the mean cost on most pairs: tournament size $T=2$ on \AblTFiveLower{} pairs (it raises the
-cost on \AblTFiveHigher{}), and random tie-breaking on \AblIndexTiesLower{} pairs (it raises the cost on
-\AblIndexTiesHigher{}). In both cases, the sign test over the pairs rejects equality at level $10^{-6}$.
+\ALG{} is significantly better than PBILS~\cite{BR26} on \AblBRBetter{} of the \AblBRPairs{} instances and significantly
+worse on none. For $p\ge3$, this is mainly the effect of step~3. Without it, the solutions are significantly worse on
+\AblNoGwwBetter{} instances, almost all of which have $p\ge3$. For $p=2$, the improvement over PBILS is smaller, and
+step~3 alone rarely gives a significant difference. Step~3 leaves the time per iteration almost unchanged, but the
+incumbent keeps improving for more iterations.
 
 \begin{table}[!ht]
-\centering
-\caption{\ALG{} compared with other configurations}\label{tab:ablation}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}llrrrrrr@{}}
+\centering\setlength{\tabcolsep}{7pt}
+\caption{\ALG{} compared with PBILS and with \ALG{} without step~3}\label{tab:ablation}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rr rrrr rrrr@{}}
 \toprule
-configuration & $p$ & pairs & better & worse & cost, \% & iterations & time \\
+& & \multicolumn{4}{c}{vs PBILS~\cite{BR26}} & \multicolumn{4}{c}{vs \ALG{} without step~3} \\
+\cmidrule(lr){3-6}\cmidrule(lr){7-10}
+$p$ & instances & b/w & cost, \% & iter. & time & b/w & cost, \% & iter. & time \\
 \midrule
 \tabin{tables/ablation.tex}
 \botrule
@@ -109,25 +116,24 @@ configuration & $p$ & pairs & better & worse & cost, \% & iterations & time \\
 \subsection{Small graphs with known optimum}\label{sec:exact}
 
 On $G(n,q)$ with $n\le40$, the cost of \ALG{} is compared directly with the optimum (Table~\ref{tab:exact}). In the
-table, columns ``apx.''\ and ``our'' give the costs of the approximation algorithm and of \ALG, and columns ``LP+''
-and ``sign'' the bounds of
-Propositions~\ref{pr:lpplus} and~\ref{pr:sign}; a dash means that the optimum was not found on at least one graph. The
-optimum was found for \ExactKnown{} of the \ExactPairs{} pairs $(G,p)$. On these pairs, \ALG{} found it in
-\ExactPbilsHitRuns{} of the \ExactPbilsRuns{} runs\ExactPbilsMissNote. Among the approximation algorithms, CSW found the optimum on \ExactCswOpt{} of
-\ExactCswPairs{} graphs with $p=2$ and A3 on \ExactAThreeOpt{} of \ExactAThreePairs{} graphs with $p=3$, whereas $\Nik$
-with $p\ge4$ never found it. The largest ratio of cost to optimum is \ExactCswMax{} for CSW, \ExactAThreeMax{} for A3,
-and \ExactIinMax{} for $\Nik$ with $p\ge4$. The largest of the four lower bounds is at least \ExactLbRatioMin{} of the
-optimum.
+table, columns ``LP+'' and ``sign'' give the bounds of Propositions~\ref{pr:lpplus} and~\ref{pr:sign}, and columns
+``apx.''\ and ``our'' the costs of the approximation algorithm and of \ALG; a dash means that the optimum was not found
+on at least one graph. The optimum was found for \ExactKnown{} of the \ExactPairs{} instances. On these instances,
+\ALG{} found it in \ExactPbilsHitRuns{} of the \ExactPbilsRuns{} runs\ExactPbilsMissNote. Among the approximation
+algorithms, CSW found the optimum on \ExactCswOpt{} of \ExactCswPairs{} graphs with $p=2$ and A3 on \ExactAThreeOpt{} of
+\ExactAThreePairs{} graphs with $p=3$, whereas $\Nik$ with $p\ge4$ never found it. The largest ratio of cost to optimum
+is \ExactCswMax{} for CSW, \ExactAThreeMax{} for A3, and \ExactIinMax{} for $\Nik$ with $p\ge4$. The largest of the four
+lower bounds is at least \ExactLbRatioMin{} of the optimum.
 
 \begin{table}[!ht]
 \centering\setlength{\tabcolsep}{2.4pt}
-\caption{Optimum, costs, and lower bounds on small random graphs}\label{tab:exact}
+\caption{Optimum, lower bounds, and costs on small random graphs}\label{tab:exact}
 \begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}rr rrrrr rrrrr rrrrr@{}}
 \toprule
 & & \multicolumn{5}{c}{$q=0.1$} & \multicolumn{5}{c}{$q=0.3$} & \multicolumn{5}{c}{$q=0.5$} \\
 \cmidrule(lr){3-7}\cmidrule(lr){8-12}\cmidrule(lr){13-17}
-$n$ & $p$ & OPT & apx. & our & LP+ & sign & OPT & apx. & our & LP+ & sign & OPT & apx. & our & LP+ &
-sign \\
+$n$ & $p$ & OPT & LP+ & sign & apx. & our & OPT & LP+ & sign & apx. & our & OPT & LP+ & sign & apx. &
+our \\
 \midrule
 \tabin{tables/exact.tex}
 \botrule
@@ -146,16 +152,16 @@ real-world graphs with up to 1222 vertices.
 \caption{Ratio of the lower bounds to the cost of \ALG{} on $G(n,q)$, $p=\BoundsFigK$}\label{fig:bounds}
 \end{figure}
 
-On $G(n,q)$ with 200 or more vertices, the sign matrix bound is the largest computed bound on every pair $(G,p)$. For
-$n=100$, it is the largest on all pairs but one: on one of the \Graphs{} graphs \GnpHundredLpBestWhere, LP+ is larger.
-For $n\ge\SignNinetyFiveNAll$, the sign matrix bound is at least 0.95 of the cost of \ALG{} for all $q$ and $p$. On
-$G(n,q)$ with up to 40 vertices, the largest bound is either LP+ or the sign matrix bound; the latter exceeds LP+ on
-\SignAboveLpPlusSmall{} of the \ExactPairs{} pairs, all with $n\ge30$ and $q\ge0.3$.
+On $G(n,q)$ with 200 or more vertices, the sign matrix bound is the largest computed bound on every instance. For
+$n=100$, it is the largest on all instances but one: on one of the \Graphs{} graphs \GnpHundredLpBestWhere, LP+ is
+larger. For $n\ge\SignNinetyFiveNAll$, the sign matrix bound is at least 0.95 of the cost of \ALG{} for all $q$ and $p$.
+On $G(n,q)$ with up to 40 vertices, the largest bound is either LP+ or the sign matrix bound; the latter exceeds LP+ on
+\SignAboveLpPlusSmall{} of the \ExactPairs{} instances, all with $n\ge30$ and $q\ge0.3$.
 
-On real-world graphs with up to 120 vertices, LP+ is the largest bound on all \RealLpPlusPairs{} pairs. On karate,
+On real-world graphs with up to 120 vertices, LP+ is the largest bound on all \RealLpPlusPairs{} instances. On karate,
 dolphins, polbooks, and football with $p=2$ and on karate with $p=3$, its optimum rounded up equals the cost of the
 best \ALG{} solution, so these solutions are optimal. On real-world graphs with 242 or more vertices, the sign matrix
-bound is the largest on \RealSpecBestPairs{} of \RealBigPairs{} pairs; on the remaining ones \RealSpecOtherList, the
+bound is the largest on \RealSpecBestPairs{} of \RealBigPairs{} instances; on the remaining ones \RealSpecOtherList, the
 vertex subset bound is the largest. Tuning $z$ is essential here: on graphs with 2708 or more vertices, the sign matrix
 bound with $z=0$ is smaller than the edge-count bound~\eqref{eq:edges}\RealSignBelowEdgesNote.
 
@@ -166,7 +172,7 @@ latter takes at most \TimeSignRealMax~s.
 
 \subsection{Noisy cluster graphs}\label{sec:planted}
 
-On noisy cluster graphs, the optimum is bounded from both sides: $L\le\OPT\le f_{\mathrm{pl}}$. Costs and running times
+On noisy cluster graphs, the optimum is bounded from both sides: ${L\le\OPT\le f_{\mathrm{pl}}}$. Costs and running times
 are given in Table~\ref{tab:planted}. In every run, \ALG{} found a solution of cost $f_{\mathrm{pl}}$ on all
 \PlantedBigPairs{} graphs with $n\ge1000$. Figure~\ref{fig:planted} shows the differences between
 $f_{\mathrm{pl}}$ and three lower bounds, in percent of $f_{\mathrm{pl}}$: the sign matrix bound with tuned $z$, the same
@@ -188,7 +194,7 @@ rest, all of which have $\varepsilon\le\PlantedChainsBestQMax$. On all \PlantedS
 and bound found the optimum, and \ALG{} found it in every run.
 
 On graphs with $n\ge1000$, CSW for $c=2$ and A3 for $c=3$ also found solutions of cost $f_{\mathrm{pl}}$. For $c=5$,
-algorithm $\mathrm N^1_5$ exceeded the time limit on graphs with $n\ge1000$ and found the optimum
+algorithm $\Nik$ exceeded the time limit on graphs with $n\ge1000$ and found the optimum
 \PlantedSmallIinOptText{} with $n=40$. The mean running time of \ALG{} on graphs with $n\ge1000$ is at most \PlantedPbilsTimeMax~s.
 On graphs with 5000 vertices, \ALG{} is \PlantedCswSpeedMin\nobreakdash--\PlantedCswSpeedMax{}
 \PlantedCswSpeedTimes{} faster than CSW and \PlantedAThreeSpeedMin\nobreakdash--\PlantedAThreeSpeedMax{}
@@ -211,7 +217,7 @@ The relative gap of \ALG{} is \GapPctGnpMin\nobreakdash--\GapPctGnpMax\,\% for $
 \GapPctHundredMin\nobreakdash--\GapPctHundredMax\,\% for $n=100$. It decreases with $n$ and increases with $p$; for
 $n=10\,000$ it is at most \GapPctTenThousandMax\,\%. On large random graphs, however, even a random solution has a cost close
 to $f$: if every vertex is assigned to one of the $p$ clusters uniformly at random, the expected cost is the number
-$\rho_0$ of Proposition~\ref{pr:sign}, and for $n\ge1000$ it exceeds $f$ by a factor of at most \RandRatioMax. We
+$\rho_0$ of Proposition~\ref{pr:sign}, and for ${n\ge1000}$ it exceeds $f$ by a factor of at most \RandRatioMax. We
 therefore also compare the improvements over a random solution: \ALG{} achieves at least the fraction
 $(\rho_0-f)/(\rho_0-L)$ of the largest possible improvement $\rho_0-\OPT$, and for $n\ge1000$ this fraction is
 \GainShareMin\nobreakdash--\GainShareMax.
@@ -242,12 +248,6 @@ in every solution, at least $B_p(n)$ vertex pairs lie within clusters, and here 
 \RealPairEdgeMin\nobreakdash--\RealPairEdgeMax, so most of the cost is unavoidable. We therefore also compare the gaps $f-L$ of different
 algorithms with each other.
 
-For $p=2$, we also compare solutions with spectral bisection~\cite{PSL90}. The vertices of the largest connected
-component $C$ are sorted by their entries in the eigenvector of its Laplacian matrix corresponding to the second
-smallest eigenvalue. The first $\min\{\lfloor n/2\rfloor,|C|\}$ of them form one part, and the rest of the
-component forms the second part. The remaining components, in decreasing order of size, are each added to the currently
-smaller part.
-
 On road and transit graphs, \ALG{} is inferior to the other algorithms wherever they produced a solution. For $p=2$,
 its gap $f-L$ is \RoadGapTimesCswMin\nobreakdash--\RoadGapTimesCswMax{} times that of CSW, and for $p=3$ it is
 \RoadGapTimesAThreeMin\nobreakdash--\RoadGapTimesAThreeMax{} times that of A3. For $p=2$, spectral bisection is better
@@ -262,7 +262,7 @@ graphs with $p=3$ and significantly worse on \OtherAThreeWorse. For $p=2$, it is
 bisection, it is significantly better on \OtherSpecBetter{} of \OtherSpecPairs{} graphs and significantly worse on
 \OtherSpecWorse.
 
-Of all \RealPairsFive{} real-world graphs with $p=5$, algorithm $\mathrm N^1_5$ finished within the time limit on
+Of all \RealPairsFive{} real-world graphs with $p=5$, algorithm $\Nik$ finished within the time limit on
 \RealDoneIinFive; there its costs exceed those of \ALG{} by a factor of \RealIinPMin\nobreakdash--\RealIinPMax,
 significantly on each graph.
 
@@ -272,26 +272,31 @@ faster on all of them, and on those with $33\,227$ or more vertices it is
 \RealAThreeTimePairs{} graphs with 2708 or more vertices and is faster than \ALG{} on \RealAThreeFaster{} of them. Of the graphs with
 $148\,801$ or more vertices, \RealBigApproxNote, whereas \ALG{} produced solutions on all graphs for all $p$. The
 3600~s limit stopped \PbilsLimitRuns{} of the 30 runs of \ALG{} on \PbilsLimitGraph{} with $p=\PbilsLimitP$; on the
-other pairs, its running time is at most \PbilsMaxTimeReal~s.
+other instances, its running time is at most \PbilsMaxTimeReal~s.
+
+Let us summarize the results on all test graphs. On \SumNear{} of the \SumAll{} instances, the relative gap of \ALG{} is
+at most 5\,\%. On \SumDone{} instances, an approximation algorithm or spectral bisection produced a solution. Compared
+with the best of these solutions, the cost of \ALG{} is lower on \SumBetter{} instances, equal on \SumEqual, and higher
+on \SumWorse, including \SumWorseRoad{} instances with road and transit graphs. The average relative gap on these
+\SumDone{} instances is \SumGapOurs\,\% for \ALG{} and \SumGapOther\,\% for the best of the other solutions.
 
 \subsection{Effect of the perturbation probability}\label{sec:delta}
 
-To find out how the results depend on the perturbation probability $\delta$, we also ran \ALG{} with $\delta=0.05$,
-$0.1$, and $0.2$ and the same other parameters and seeds. The runs cover the pairs $(G,p)$ of
-Section~\ref{sec:ablation} and all road and transit graphs, \DeltaPairs{} pairs in total. In Table~\ref{tab:delta},
-column ``b/w'' gives the numbers of pairs on which the mean cost is significantly lower (better) and significantly
-higher (worse) than for $\delta=0.4$; significance is determined as in Section~\ref{sec:ablation}, with the Holm
-correction over all pairs for the given $\delta$. Column ``change'' gives the median change of the gap $f-L$ relative to
-$\delta=0.4$, in percent, and column ``$I_{\max}$'' the percentage of runs stopped after $I_{\max}=100$ iterations.
+We also ran \ALG{} with $\delta=0.05$, $0.1$, and $0.2$ on the instances of Section~\ref{sec:ablation} and on all road
+and transit graphs, \DeltaPairs{} instances in total. In Table~\ref{tab:delta}, column ``b/w'' gives the numbers of
+instances on which the mean cost is significantly lower (better) and significantly higher (worse) than for $\delta=0.4$;
+significance is determined as in Section~\ref{sec:ablation}. Column ``change'' gives the median change of the gap $f-L$
+relative to $\delta=0.4$, in percent, and column ``$I_{\max}$'' the percentage of runs stopped after $I_{\max}=100$
+iterations.
 
 \begin{table}[!ht]
-\centering\setlength{\tabcolsep}{3pt}
+\centering\setlength{\tabcolsep}{2.1pt}
 \caption{Smaller values of $\delta$ compared with $\delta=0.4$}\label{tab:delta}
-\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr rrr rrr rrr@{}}
+\begin{tabular*}{\textwidth}{@{\extracolsep{\fill}}lrr >{\hspace{4pt}}rrr >{\hspace{4pt}}rrr >{\hspace{4pt}}rrr@{}}
 \toprule
 & & & \multicolumn{3}{c}{$\delta=0.05$} & \multicolumn{3}{c}{$\delta=0.1$} & \multicolumn{3}{c}{$\delta=0.2$} \\
 \cmidrule(lr){4-6}\cmidrule(lr){7-9}\cmidrule(lr){10-12}
-graphs & $p$ & pairs & b/w & change & $I_{\max}$ & b/w & change & $I_{\max}$ & b/w & change & $I_{\max}$ \\
+graphs & $p$ & instances & b/w & change & $I_{\max}$ & b/w & change & $I_{\max}$ & b/w & change & $I_{\max}$ \\
 \midrule
 \tabin{tables/delta.tex}
 \botrule
@@ -299,20 +304,10 @@ graphs & $p$ & pairs & b/w & change & $I_{\max}$ & b/w & change & $I_{\max}$ & b
 \end{table}
 
 No single value is best for all graphs. On road and transit graphs, each of the smaller values is significantly better
-than $\delta=0.4$ on every graph and for every $p$, and the median reduction of the gap is
-\DeltaRoadGapMin\nobreakdash--\DeltaRoadGapMax\,\%. On random graphs with $p=2$, the value $\delta=0.2$ is significantly better on
-all \DeltaGnpTwoPairs{} graphs. On random graphs with $p\ge3$, in contrast, all three smaller values increase the gap,
-by \DeltaGnpGapMin\nobreakdash--\DeltaGnpGapMax\,\% in the median, and the difference is significant on all graphs
-except \DeltaGnpThreeNs{} of \DeltaGnpThreePairs{} for $p=3$ and $\delta=0.2$. On the other real-world graphs, smaller
-values lead to both better and worse solutions.
-
-With smaller $\delta$, the incumbent keeps improving for more iterations: on road and transit graphs, their number grows
-by a factor of up to \DeltaRoadIterMax, and the running time by a factor of up to \DeltaRoadTimeMax{} (geometric means
-over the graphs with the same $p$). Many of these runs were stopped by the limit $I_{\max}$, whereas for $\delta=0.4$
-this happened in at most \DeltaCapBaseMax\,\% of the runs in each row of the table. The results for smaller $\delta$
-therefore depend on $I_{\max}$.
-
-On most road and transit graphs, \ALG{} with a smaller $\delta$ is still inferior to the other algorithms. For each of
-the three values, spectral bisection is significantly better on all
-\DeltaRoadSpecPairs{} graphs, CSW on at least \DeltaRoadCswMin{} of \DeltaRoadCswPairs{} graphs, and A3 on at least
-\DeltaRoadAThreeMin{} of \DeltaRoadAThreePairs{} graphs.
+than $\delta=0.4$ on every instance, and the median reduction of the gap is
+\DeltaRoadGapMin\nobreakdash--\DeltaRoadGapMax\,\%. Even so, \ALG{} remains inferior to the other algorithms on most of
+these graphs. On random graphs, $\delta=0.2$ is significantly better on all \DeltaGnpTwoPairs{} graphs with $p=2$,
+whereas for $p\ge3$ all three smaller values increase the gap, by
+\DeltaGnpGapMin\nobreakdash--\DeltaGnpGapMax\,\% in the median. On the other real-world graphs, smaller values lead to
+both better and worse solutions. With smaller $\delta$, many runs were stopped by the limit $I_{\max}$, so these results
+depend on it.

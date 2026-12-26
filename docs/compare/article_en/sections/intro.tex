@@ -33,14 +33,14 @@ implementation~\cite{BR26} handles graphs with hundreds of thousands of vertices
 and PBILS has no proven approximation ratio, so the quality of its solutions has to be judged by lower bounds on the
 optimum and by comparison with other algorithms.
 
-In this paper, we propose algorithm \ALG, which modifies PBILS in three ways: the worst solutions of the
-population are replaced with copies of the best ones (the ``go with the winners'' scheme~\cite{AV94}), ties in local
-search are broken at random, and the tournament size in selection is reduced. We show that these modifications
-significantly improve the solutions. To assess their quality, we compare four lower bounds on the optimum: two
-combinatorial bounds, a linear relaxation strengthened by clique inequalities, and a spectral bound with a diagonal
-shift (the sign matrix bound), which is a counterpart of the bound of~\cite{vDS16} for the maximum $p$-cut problem. We
-also implement the approximation algorithms CSW, A3, and $\Nik$ on the GPU and compare them with \ALG{} in solution cost and running time on random graphs, noisy cluster graphs, and real-world
-graphs with up to $282\,480$ vertices, including graphs from Yandex services~\cite{PKDBP23,BPP25}.
+In this paper, we propose algorithm \ALG, which extends PBILS with a step based on the ``go with the winners''
+scheme~\cite{AV94}: at each iteration, the worst solutions of the population are replaced with copies of the best ones.
+We show that this step significantly improves the solutions on most of the instances tested. To assess the quality of
+solutions, we compare four lower bounds on the optimum: two combinatorial bounds, a linear relaxation strengthened by
+clique inequalities, and a spectral bound with a diagonal shift (the sign matrix bound), which is a counterpart of the
+bound of~\cite{vDS16} for the maximum $p$-cut problem. We also implement the approximation algorithms CSW, A3, and
+$\Nik$ on the GPU and compare them with \ALG{} in solution cost and running time on random graphs, noisy cluster graphs,
+and real-world graphs with up to $282\,480$ vertices, including graphs from Yandex services~\cite{PKDBP23,BPP25}.
 Section~\ref{sec:problem} states the problem, Section~\ref{sec:bounds} describes the lower bounds,
 Section~\ref{sec:algorithms} the algorithms, and Section~\ref{sec:experiment} the experiments. Complete result tables
 are given in the appendix.

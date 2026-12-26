@@ -8,7 +8,7 @@ Table~\ref{tab:boundlist}.
 \begin{table}[!ht]
 \centering
 \caption{Lower bounds on the optimum. $\Delta_G$ denotes the maximum vertex degree of $G$}\label{tab:boundlist}
-\begin{tabular}{@{}lc>{\raggedright\arraybackslash}p{7.2cm}@{}}
+\begin{tabular}{@{}lc>{\raggedright\arraybackslash}p{7.6cm}@{}}
 \toprule
 bound & depends on $p$ & computation \\
 \midrule
@@ -125,6 +125,9 @@ $z\in\mathbb R^n$ on its diagonal.
 Consider the Seidel adjacency matrix $J=\mathbf 1\mathbf 1^\top-I-2A$, which we call the sign matrix. The diagonal of
 $J$ is zero, and for $u\ne v$ the entry $J_{uv}$ equals $-1$ if $uv\in E$ and $1$ if $uv\notin E$.
 
+The following bound is obtained by a well-known spectral technique, which is also used, for example, for the maximum
+$p$-cut problem~\cite{vDS16}.
+
 \begin{proposition}[sign matrix bound]\label{pr:sign}
 Let $\rho_0=\frac1p\binom n2+\bigl(1-\frac2p\bigr)m$. For every $z\in\mathbb R^n$,
 \[
@@ -191,12 +194,8 @@ The right-hand side does not depend on $M$, so the inequality also holds for an 
 Since $\OPT$ is an integer, the right-hand side can be rounded up.
 \end{proof}
 
-For the maximum $p$-cut problem, van Dam and Sotirov~\cite{vDS16} obtained an eigenvalue bound with a
-diagonal shift and showed that its best value over all shifts equals the optimal value of a semidefinite relaxation.
-Proposition~\ref{pr:sign} is the counterpart of this bound for the sign matrix; we give a direct proof.
-
 The proof bounds $\operatorname{tr}(JY)$ from below for every positive semidefinite matrix $Y$ with unit diagonal. We
-choose $z$ using a matrix $Y$ of this kind that approximately minimizes $\operatorname{tr}(JY)$. Following Burer and Monteiro~\cite{BM03}, we set $Y=WW^\top$, where $W$
+choose the diagonal shift $z$ using a matrix $Y$ of this kind that approximately minimizes $\operatorname{tr}(JY)$. Following Burer and Monteiro~\cite{BM03}, we set $Y=WW^\top$, where $W$
 is an $n\times h$ matrix with rows $w_v$ of unit length, and minimize over~$W$. We then take $z_v=-w_v(JW)_v^\top$,
 where $(JW)_v$ is row $v$ of $JW$. The bound computed from this $z$ is valid regardless of the accuracy of the
 minimization.
@@ -205,6 +204,6 @@ Since $Jx=(\mathbf 1^\top x)\mathbf 1-x-2Ax$, multiplying $J$ by a vector takes 
 eigenvalue can therefore be computed by iterative methods without storing $J$, and one iteration of the minimization
 over $W$ takes $O((n+m)h)$ operations.
 
-Donath and Hoffman~\cite{DH73} proposed a spectral bound on the number of edges cut by a partition into parts of
-prescribed sizes. The bound for $\CE$ derived from it exceeded the largest of the four bounds of this section by at
-most~1 on the graphs of Section~\ref{sec:setup}, so we do not consider it further.
+We also considered the spectral bound by Donath and Hoffman~\cite{DH73}, which estimates the number of edges cut by a
+partition into parts of prescribed sizes. In our experiments, it never outperformed the best of the four bounds presented in
+this section, therefore, we omit it from this study.

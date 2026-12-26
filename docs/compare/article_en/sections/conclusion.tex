@@ -1,19 +1,18 @@
 \section{Conclusions}\label{sec:conclusion}
 
-We proposed algorithm \ALG{} for the $p$-Cluster Editing problem and assessed its solutions with lower bounds on the
-optimum. Its three modifications of PBILS significantly improve the solutions, and the ``go with the winners'' step
-contributes most. On small graphs with a known optimum, \ALG{} found it in almost every run. On large noisy cluster
-graphs, the lower bounds prove that its solutions are optimal for two clusters and exceed the optimum by at most
-\PlantedErrMax\,\% for three and five clusters. On random graphs with 100 or more vertices, \ALG{} finds significantly
-better solutions than A3 for $p=3$ and $\Nik$ for $p\ge4$, and for $p=2$ its costs are close to those of CSW. On random
-and noisy cluster graphs with 5000 or more vertices, it is faster than CSW and A3. On road and transit graphs, in
-contrast, spectral bisection, CSW, and A3 find better solutions. With a smaller perturbation probability, the
-solutions of \ALG{} on these graphs improve but remain worse on most of them. On most of the other real-world graphs,
-\ALG{} is better than A3 for $p=3$ and than spectral bisection for $p=2$.
+This paper focuses on practical methods for the $p$-Cluster Editing problem. Simple approximation algorithms are known
+for it, but their proven approximation ratios are far from~1. We proposed the GPU-based heuristic \ALG{} and described
+lower bounds on the optimum that make it possible to assess solutions of large instances. Extensive experiments were
+conducted on random graphs, noisy cluster graphs, and diverse real-world graphs.
 
-Of the lower bounds considered, LP+ is the strongest on small real-world graphs and the sign matrix bound with a tuned
-diagonal shift on almost all large graphs.
+On most instances, the lower bounds show that the solutions of \ALG{} are optimal or close to optimal. On the vast
+majority of instances, \ALG{} finds solutions that are better than or as good as those of the approximation algorithms.
+On large random and noisy cluster graphs, it is also several times faster than our GPU implementations of the
+approximation algorithms with local search. On a small number of instances, in particular on road and transit graphs,
+other algorithms find better solutions. However, on average over all compared instances, the relative gap of \ALG{} is
+several times smaller than that of the best solutions found by the other algorithms. The added ``go with the winners''
+step significantly improves the solutions on most of the instances tested.
 
-We see two directions for future work. The first is stronger lower bounds for large graphs with $p\ge3$, for
-example, by adding constraints to the semidefinite relaxation behind the sign matrix bound~\cite{vDS16}. The second is to choose the perturbation probability during the run and to build the initial population of \ALG{} on road and
-transit graphs from the solutions of spectral bisection, CSW, or A3.
+Future work includes stronger lower bounds for large graphs with three or more clusters and an automatic choice of the
+perturbation probability. On road and transit graphs, the initial population of \ALG{} could also be built from the
+solutions of the other algorithms.

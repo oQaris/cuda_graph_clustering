@@ -1,9 +1,10 @@
 \section{Problem statement}\label{sec:problem}
 
-We consider simple graphs, that is, graphs without loops or multiple edges. Let $G=(V,E)$ be the input graph,
-$n=|V|$, and $m=|E|$. The neighborhood $N(v)$ of a vertex $v$ is the set of vertices adjacent to it, and the degree
-of $v$ is $|N(v)|$. The subgraph $G[U]$ induced by a set $U\subseteq V$ has vertex set $U$ and all edges of $G$
-with both endpoints in $U$. We denote by $e(U)$ the number of edges of $G[U]$.
+We consider simple graphs, that is, graphs without loops or multiple edges. Let $G=(V,E)$ be the input graph, $n=|V|$,
+and $m=|E|$. The neighborhood $N(v)$ of a vertex $v$ is the set of vertices adjacent to it, the closed neighborhood of
+$v$ is the set $N[v]=N(v)\cup\{v\}$, and the degree of $v$ is $|N(v)|$. The subgraph $G[U]$ induced by a set $U\subseteq
+V$ has vertex set $U$ and all edges of $G$ with both endpoints in $U$. We denote by $e(U)$ the number of edges of
+$G[U]$.
 
 A simple graph is a cluster graph if each of its connected components is a complete graph. The vertex sets of the
 components of a cluster graph are its clusters. For a positive integer $p$, we denote by $\Mk(V)$ the set of all
@@ -22,7 +23,7 @@ $2\le p\le|V|$, find a cluster graph $M^*\in\Mk(V)$ such that
 \]
 
 \medskip
-We call $\rho(G,M)$ the cost of a solution $M\in\Mk(V)$ and denote the optimum $\rho(G,M^*)$ by $\OPT$. A pair of
+An instance of the problem is a pair $(G,p)$. We call $\rho(G,M)$ the cost of a solution $M\in\Mk(V)$ and denote the optimum $\rho(G,M^*)$ by $\OPT$. A pair of
 vertices is edited in a solution $M$ if it is adjacent in exactly one of the graphs $G$ and $M$; the number of edited
 pairs equals $\rho(G,M)$. For $M=M(V_1,\dots,V_p)$, these are the edges of $G$ between clusters and the pairs of vertices
 within clusters that are non-adjacent in $G$. Exactly $m-\sum_ie(V_i)$ edges of $G$ lie between clusters, and exactly $\binom{|V_i|}2-e(V_i)$ pairs

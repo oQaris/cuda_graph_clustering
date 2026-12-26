@@ -66,10 +66,11 @@ REPEAT_APPROX = 10
 REPEAT_GPU = ('csw_cuda', 'a3_cuda', 'iin_cuda')
 REPEAT_CPU = {'csw': (2,), 'a2': (3,), 'a3': (3,), 'iin': (4,)}  # A3 на CPU — A2 и LS_3 из его ответа
 REPEAT_ACTIVE = False
-# Абляция (табл. tab:ablation): вариант, его имя в макросах и в таблице; ничьи по номеру вершины сравниваются только
-# при n ≤ SHUFFLE_MAX_N — на больших графах случайных ничьих нет и прогоны совпадают с прогонами статьи
-ABLATION = (('original', 'BR', 'PBILS~\\cite{BR26}'), ('t5', 'TFive', '$T=5$'), ('no_gww', 'NoGww', 'without step~3'),
-            ('index_ties', 'IndexTies', 'ties by index'))
+# Абляция: вариант и его имя в макросах; в табл. tab:ablation печатаются только варианты ABLATION_PRINTED — остальные два
+# значимой разницы на отдельных задачах почти не дают. Ничьи по номеру вершины сравниваются только при
+# n ≤ SHUFFLE_MAX_N — на больших графах случайных ничьих нет и прогоны совпадают с прогонами статьи
+ABLATION = (('original', 'BR'), ('t5', 'TFive'), ('no_gww', 'NoGww'), ('index_ties', 'IndexTies'))
+ABLATION_PRINTED = ('original', 'no_gww')
 SHUFFLE_MAX_N = 32767
 ABLATION_MAX_REAL_N = 50405
 ROADS = ('osm_', 'gtfs_', 'city_roads')  # графы дорог и транспортных сетей — по началу имени
@@ -431,7 +432,7 @@ TEXT = {
         'road_all': 'all {total}', 'road_some': '{fast} of {total}',
         'road_a3': ', including {where} road and transit graphs, where the cost of A3 is also lower than that of \\ALG{{}}',
         'over_k': '{names} for $p={k}$', 'over_k_join': ', and ',
-        'over_none': '. On these pairs, CSW and A3 produced no solutions',
+        'over_none': '. On these instances, CSW and A3 produced no solutions',
         'over_note': '. Of these, {algs} produced a solution on {names}{tail}',
         'over_all': ', and its cost is lower than that of \\ALG{}',
         'over_no': ', and its cost is higher than that of \\ALG{}',
@@ -471,9 +472,10 @@ TEXT = {
             'city_roads_l': 'same, another city',
             'city_reviews': 'review authors (Yandex Maps), common businesses',
             'ogbn_arxiv': 'arXiv CS papers, citations',
-            'wiki_talk_ru': 'Russian Wikipedia users, talk pages; 2-core',
+            # wikipedia со строчной буквы — намеренно, решение авторов
+            'wiki_talk_ru': 'Russian wikipedia users, talk pages; 2-core',
             'osm_moscow_service': 'Moscow road intersections, incl. service roads',
-            'ruwiki_clickstream': 'Russian Wikipedia articles, clicks, Sep. 2026; 3-core',
+            'ruwiki_clickstream': 'Russian wikipedia articles, clicks, Sep. 2026; 3-core',
         },
     },
 }
@@ -606,14 +608,15 @@ def pdec(p):
 def table_exact(rows):
     # Табл. tab:exact: OPT, лучший из приближённых алгоритмов, PBILS, ЛП+ и оценка через матрицу знаков. Других оценок
     # в таблице нет: на этих графах наибольшая из пяти оценок — ЛП+ или матрица знаков (проверяет write_numbers_bounds).
-    # Строки — пары (n, k), столбцы — блоки по p.
+    # Строки — пары (n, k), столбцы — блоки по p; в английской статье оценки стоят перед значениями алгоритмов.
+    keys = {'ru': ('opt', 'apx_f', 'pbils_f', 'lp_plus', 'spec'), 'en': ('opt', 'lp_plus', 'spec', 'apx_f', 'pbils_f')}[LANG]
     lines = []
     for n in GNP_SMALL:
         for k in GNP_KS:
             vals = [str(n) if k == GNP_KS[0] else '', str(k)]
             for p in GNP_DENSITIES:
                 r = rows.get((gnp_name(n, p), k), {})
-                vals += [num(r.get(key)) for key in ('opt', 'apx_f', 'pbils_f', 'lp_plus', 'spec')]
+                vals += [num(r.get(key)) for key in keys]
             lines.append(cells(vals) + ' \\\\')
         lines.append('\\addlinespace')
     write('exact', '\n'.join(lines[:-1]) + '\n')
@@ -1173,6 +1176,33 @@ def check_experiment_claims(rows):
     check_connectivity_bound(rows)
 
 
+def write_numbers_summary(rows, out):
+    # Макросы Sum… (сводный абзац п. sec:real) и слова аннотации и заключения английской статьи — по всем парам (граф, p), включая графы с посаженным разбиением:
+    # на большинстве задач решение оптимально или близко к оптимуму; PBILS-GWW не хуже приближённых алгоритмов и
+    # спектрального деления почти везде и чаще лучше; среди исключений заметны графы дорог; средний относительный
+    # разрыв меньше, чем у них, — в целом и при каждом p
+    sel = [r for r in rows.values() if r.get('pbils_f') is not None]
+    gaps = [r['pbils_f'] / r['lb'] - 1 for r in sel]
+    near = sum(g <= 0.05 for g in gaps)
+    done = []
+    for r in sel:
+        rivals = [x for x in (r.get('apx_f'), r.get('spectral_f')) if x is not None]
+        if rivals:
+            done.append((r, min(rivals)))
+    better = sum(r['pbils_f'] < f for r, f in done)
+    worse = [r for r, f in done if r['pbils_f'] > f]
+    road = sum(r['instance'].startswith(ROADS) for r in worse)
+    out.update(SumAll=len(sel), SumNear=near, SumDone=len(done), SumBetter=better, SumWorse=len(worse),
+               SumEqual=len(done) - better - len(worse), SumWorseRoad=road)
+    assert near > 0.85 * len(sel) and 2 * better > len(done) and len(worse) < 0.05 * len(done) and 2 * road > len(worse)
+    for k in [None] + list(GNP_KS):
+        part = [(r['pbils_f'] / r['lb'], f / r['lb']) for r, f in done if k is None or r['k'] == k]
+        ours, theirs = mean([x for x, _ in part]) - 1, mean([y for _, y in part]) - 1
+        assert ours < theirs and (k or theirs > 3 * ours), (k, ours, theirs)
+        if k is None:
+            out['SumGapOurs'], out['SumGapOther'] = decimal(f'{100 * ours:.1f}'), decimal(f'{100 * theirs:.1f}')
+
+
 def write_numbers_stats(rows, out, gnp, real, roads):
     # Значимость и интервалы по 30 запускам PBILS и 10 повторам приближённых алгоритмов (только английская статья).
     # Значение: знаково-ранговый критерий Уилкоксона 30 разностей с поправкой Холма по парам утверждения; время:
@@ -1316,17 +1346,17 @@ def delta_results(rows):
 
 def write_ablation(rows, out):
     # Табл. tab:ablation и макросы Abl…: конфигурация статьи против каждого варианта по парам (граф, p) набора
-    # абляции. Значимо — критерий Манна — Уитни отвергает равенство на уровне 0,05 с поправкой Холма по парам, вошедшим
-    # в сравнение варианта; разность — медиана по парам (вариант − статья)/статья в %, положительная — статья лучше;
+    # абляции; строки таблицы — p, по блоку столбцов на вариант из ABLATION_PRINTED. Значимо — критерий Манна — Уитни
+    # отвергает равенство на уровне 0,05 с поправкой Холма по парам, вошедшим в сравнение варианта; разность — медиана по парам (вариант − статья)/статья в %, положительная — статья лучше;
     # время — среднее геометрическое по парам отношений средних времён (вариант/статья). COMPARE_PARTIAL=1 — черновик
     # до конца кампании: вариант без данных пропускается, его макросы — «??».
     from scipy import stats as st
     import stats
     partial = os.environ.get('COMPARE_PARTIAL') == '1'
     res = stats.ablation()
-    blocks, summary = [], {}
+    table, summary, by_p = {}, {}, {}
     expected = ablation_pairs(rows)
-    for config, word, label in ABLATION:
+    for config, word in ABLATION:
         sel = res.get(config, [])
         if not partial:
             assert {(r['instance'], r['k']) for r in sel} == expected, (config, len(sel), len(expected))
@@ -1346,7 +1376,6 @@ def write_ablation(rows, out):
         for r, adj in zip(sel, stats.holm([r['p'] for r in sel])):  # поправка Холма по парам, вошедшим в сравнение
             r['p_holm'] = adj
         ks = sorted({r['k'] for r in sel})
-        lines = []
 
         def geo(values):
             return math.exp(mean([math.log(x) for x in values]))
@@ -1357,10 +1386,13 @@ def write_ablation(rows, out):
             ds = sorted(r['d'] for r in part)
             med = ds[len(ds) // 2] if len(ds) % 2 else mean(ds[len(ds) // 2 - 1:len(ds) // 2 + 1])
             t_geo, it_geo = geo([r['t_ratio'] for r in part]), geo([r['it_ratio'] for r in part])
-            lines.append(cells([label if k == ks[0] else '', str(k) if k else phrase('all_p'), str(len(part)),
-                                str(better), str(worse), decimal(f'{med + 0.0:.4f}').replace('-0.0000', '0.0000')
-                                .replace('-', '$-$'),
-                                decimal(f'{it_geo:.2f}'), decimal(f'{t_geo:.2f}')]) + ' \\\\')
+            by_p[config, k] = (better, med)
+            if config in ABLATION_PRINTED:
+                line = table.setdefault(k, [str(k) if k else phrase('all_p'), str(len(part))])
+                assert line[1] == str(len(part)), (config, k)  # число задач в таблице общее для вариантов
+                line += [f'{better}/{worse}',
+                         decimal(f'{med + 0.0:.4f}').replace('-0.0000', '0.0000').replace('-', '$-$'),
+                         decimal(f'{it_geo:.2f}'), decimal(f'{t_geo:.2f}')]
             if k is None:
                 # время на итерацию: среднее геометрическое по парам отношения времён, делённого на отношение итераций
                 out.update({f'Abl{word}Pairs': len(part), f'Abl{word}Better': better, f'Abl{word}Worse': worse,
@@ -1379,17 +1411,20 @@ def write_ablation(rows, out):
                 else:
                     assert better + worse < 0.05 * len(part) and lower > 2 * higher and sign_p < 1e-6,                         (config, better, worse, lower, higher, sign_p)
                 assert it_geo < 1, (config, it_geo)
-                summary[config] = {'better': better, 'worse': worse, 'it': it_geo, 'time': t_geo,
+                summary[config] = {'better': better, 'worse': worse, 'it': it_geo, 'time': t_geo, 'median': med,
                                    'per_it': geo([r['t_ratio'] / r['it_ratio'] for r in part]),
                                    'better_k2': sum(r['p_holm'] < stats.ALPHA and r['d'] > 0 for r in part
                                                     if r['k'] == 2)}
-        blocks.append('\n'.join(lines))
-    write('ablation', '\n\\midrule\n'.join(blocks) + '\n')
+    write('ablation', '\n'.join(('\\midrule\n' if k is None else '') + cells(line) + ' \\\\'
+                                for k, line in table.items()) + '\n')
     if len(summary) == len(ABLATION):
-        # слова текста п. sec:ablation: шаг 3 влияет сильнее всего и почти только при p ≥ 3; время итерации без него
-        # то же, число итераций меньше; с ничьими по номеру итераций почти столько же, итерация короче; T = 2 не меняет
-        # ни числа итераций, ни времени; при T = 5 значимых пар нет, при ничьих по номеру они есть в обе стороны
+        # слова текста п. sec:ablation: при p ≥ 3 выигрыш у [BR26] — в основном от шага 3 (больше 80 % и по числу задач, и
+        # по медиане), при p = 2 шаг 3 сам по себе значим редко; время итерации без него то же, число итераций меньше.
+        # Про T и ничьи текст молчит: при T = 5 значимых пар нет, при ничьих по номеру их единицы. Аннотация и
+        # заключение: шаг 3 значимо улучшает решения на большинстве задач
         g, t5, ties = summary['no_gww'], summary['t5'], summary['index_ties']
+        assert all(by_p['no_gww', k][i] > 0.8 * by_p['original', k][i] for k in GNP_KS if k > 2 for i in (0, 1)), by_p
+        assert all(by_p['no_gww', 2][i] < 0.5 * by_p['original', 2][i] for i in (0, 1)), by_p
         assert t5['better'] == t5['worse'] == 0 and ties['better'] > 0 and ties['worse'] > 0, (t5, ties)
         assert g['better'] > max(t5['better'], ties['better']) and g['better_k2'] <= 0.05 * g['better'], g
         assert 0.97 <= g['per_it'] <= 1.05 and g['it'] < 0.95, g
@@ -1650,6 +1685,7 @@ def write_numbers(rows, agg):
     assert out['GnpLsTwoBetter'] > 0
     if REPEAT_ACTIVE:
         write_numbers_stats(rows, out, gnp, real, roads)
+        write_numbers_summary(rows, out)
         write_ablation(rows, out)
         write_delta(rows, out)
     lines = [f'\\newcommand{{\\{name}}}{{{value}}}' for name, value in out.items()]
