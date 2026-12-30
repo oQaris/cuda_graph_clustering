@@ -88,7 +88,7 @@ population, and the one with the smallest cost is selected.
 better than the incumbent, it becomes the new incumbent.
 \item ``Go with the winners''~\cite{AV94}: the $\lfloor gN_{\mathrm{pop}}\rfloor$ worst local optima are replaced with
 copies of the $\lfloor gN_{\mathrm{pop}}\rfloor$ best ones, where $g$ is the replacement fraction. The
-effect of this step is measured in Section~\ref{sec:ablation}.
+resulting algorithm is compared with PBILS in Section~\ref{sec:ablation}.
 \item Each solution is perturbed: every vertex moves, with probability $\delta$, to another cluster chosen uniformly
 at random. The perturbed solutions form the next population.
 \end{enumerate}

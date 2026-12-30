@@ -66,11 +66,11 @@ REPEAT_APPROX = 10
 REPEAT_GPU = ('csw_cuda', 'a3_cuda', 'iin_cuda')
 REPEAT_CPU = {'csw': (2,), 'a2': (3,), 'a3': (3,), 'iin': (4,)}  # A3 на CPU — A2 и LS_3 из его ответа
 REPEAT_ACTIVE = False
-# Абляция: вариант и его имя в макросах; в табл. tab:ablation печатаются только варианты ABLATION_PRINTED — остальные два
-# значимой разницы на отдельных задачах почти не дают. Ничьи по номеру вершины сравниваются только при
+# Абляция: вариант и его имя в макросах; в табл. tab:ablation печатается только сравнение с PBILS (ABLATION_PRINTED) —
+# сравнения с собственными вариантами в статью не идут, решение авторов. Ничьи по номеру вершины сравниваются только при
 # n ≤ SHUFFLE_MAX_N — на больших графах случайных ничьих нет и прогоны совпадают с прогонами статьи
 ABLATION = (('original', 'BR'), ('t5', 'TFive'), ('no_gww', 'NoGww'), ('index_ties', 'IndexTies'))
-ABLATION_PRINTED = ('original', 'no_gww')
+ABLATION_PRINTED = ('original',)
 SHUFFLE_MAX_N = 32767
 ABLATION_MAX_REAL_N = 50405
 ROADS = ('osm_', 'gtfs_', 'city_roads')  # графы дорог и транспортных сетей — по началу имени
@@ -1386,11 +1386,11 @@ def write_ablation(rows, out):
             ds = sorted(r['d'] for r in part)
             med = ds[len(ds) // 2] if len(ds) % 2 else mean(ds[len(ds) // 2 - 1:len(ds) // 2 + 1])
             t_geo, it_geo = geo([r['t_ratio'] for r in part]), geo([r['it_ratio'] for r in part])
-            by_p[config, k] = (better, med)
+            by_p[config, k] = (better, med, it_geo)
             if config in ABLATION_PRINTED:
                 line = table.setdefault(k, [str(k) if k else phrase('all_p'), str(len(part))])
                 assert line[1] == str(len(part)), (config, k)  # число задач в таблице общее для вариантов
-                line += [f'{better}/{worse}',
+                line += [str(better), str(worse),
                          decimal(f'{med + 0.0:.4f}').replace('-0.0000', '0.0000').replace('-', '$-$'),
                          decimal(f'{it_geo:.2f}'), decimal(f'{t_geo:.2f}')]
             if k is None:
@@ -1418,13 +1418,13 @@ def write_ablation(rows, out):
     write('ablation', '\n'.join(('\\midrule\n' if k is None else '') + cells(line) + ' \\\\'
                                 for k, line in table.items()) + '\n')
     if len(summary) == len(ABLATION):
-        # слова текста п. sec:ablation: при p ≥ 3 выигрыш у [BR26] — в основном от шага 3 (больше 80 % и по числу задач, и
-        # по медиане), при p = 2 шаг 3 сам по себе значим редко; время итерации без него то же, число итераций меньше.
-        # Про T и ничьи текст молчит: при T = 5 значимых пар нет, при ничьих по номеру их единицы. Аннотация и
-        # заключение: шаг 3 значимо улучшает решения на большинстве задач
+        # слова текста п. sec:ablation, аннотации и заключения: PBILS-GWW значимо лучше PBILS на большинстве задач и нигде не
+        # хуже (проверено выше), при p ≥ 3 выигрыш по медиане больше, чем при p = 2, итераций у PBILS меньше при каждом p.
+        # Собственные варианты в текст не идут, проверки ниже следят за данными: шаг 3 — основное отличие при p ≥ 3
         g, t5, ties = summary['no_gww'], summary['t5'], summary['index_ties']
+        assert all(by_p['original', k][1] > by_p['original', 2][1] for k in GNP_KS if k > 2), by_p
+        assert all(by_p['original', k][2] < 1 for k in GNP_KS), by_p
         assert all(by_p['no_gww', k][i] > 0.8 * by_p['original', k][i] for k in GNP_KS if k > 2 for i in (0, 1)), by_p
-        assert all(by_p['no_gww', 2][i] < 0.5 * by_p['original', 2][i] for i in (0, 1)), by_p
         assert t5['better'] == t5['worse'] == 0 and ties['better'] > 0 and ties['worse'] > 0, (t5, ties)
         assert g['better'] > max(t5['better'], ties['better']) and g['better_k2'] <= 0.05 * g['better'], g
         assert 0.97 <= g['per_it'] <= 1.05 and g['it'] < 0.95, g
