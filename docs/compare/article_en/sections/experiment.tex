@@ -34,9 +34,9 @@ the second smallest eigenvalue. The first $\min\{\lfloor n/2\rfloor,|C|\}$ of th
 component forms the second part. The remaining components, in decreasing order of size, are each added to the currently
 smaller part.
 
-\ALG{} was run with population size $N_{\mathrm{pop}}=128$, tournament size $T=2$, perturbation probability
-$\delta=0.4$, and replacement fraction $g=0.1$; it stopped after $E_s=6$ iterations without improving the incumbent,
-after $I_{\max}=100$ iterations, or after the iteration during which the running time reached 3600~s. The value
+% TODO (Romanov): rerun PBILS-GWW with tournament size T = 5 and state it here; the current numbers are for T = 2
+\ALG{} was run with population size $N_{\mathrm{pop}}=128$, perturbation probability $\delta=0.4$, and replacement
+fraction $g=0.1$; it stopped after $E_s=6$ iterations without improving the incumbent, after $I_{\max}=100$ iterations, or after the iteration during which the running time reached 3600~s. The value
 $\delta=0.4$ is taken from~\cite{BR26} and was not tuned on the test graphs; other values are considered in
 Section~\ref{sec:delta}. On each instance $(G,p)$, \ALG{} was run 30 times with different random seeds. The other
 algorithms are deterministic; the running times of the approximation algorithms are averaged over 10 runs, each limited
@@ -83,10 +83,10 @@ the mean on every instance. The intervals and tests account for the randomness o
 \subsection{Effect of the ``go with the winners'' step}\label{sec:ablation}
 
 We compared \ALG{} with two algorithms: \ALG{} without step~3 (``go with the winners'', Section~\ref{sec:alg}) and
-PBILS~\cite{Mor}. PBILS was run in the GPU implementation of~\cite{BR26}, which uses the random perturbation of step~4
-instead of the greedy perturbation of~\cite{Mor}, breaks ties between moves by vertex index, and sets $T=5$. Both
-algorithms were run 30 times on each instance in which $G$ is a random graph with 1000 or more vertices or a real-world
-graph with up to $50\,405$ vertices.
+PBILS~\cite{Mor}. PBILS was run in the GPU implementation and with the parameter values of~\cite{BR26}; this
+implementation uses the random perturbation of step~4 instead of the greedy perturbation of~\cite{Mor} and breaks ties
+between moves by vertex index. Both algorithms were run 30 times on each instance in which $G$ is a random graph with
+1000 or more vertices or a real-world graph with up to $50\,405$ vertices.
 
 In Table~\ref{tab:ablation}, column ``b/w'' gives the number of instances on which \ALG{} is significantly better and the
 number on which it is significantly worse. Significantly better (worse) means that its mean cost is lower (higher) and
